@@ -105,6 +105,16 @@ func shelterSequence() [][coverCount]shelter {
 	return frames
 }
 
+// Each draw blends and fills 90 bands of 960×8 physical pixels.
+func BenchmarkSkyGradient(b *testing.B) {
+	p := testScreen(b)
+	l := landscapes[0]
+	b.ReportAllocs()
+	for b.Loop() {
+		p.skyGradient(l)
+	}
+}
+
 // Use the first wave's ringed planet, without the rest of the sky.
 func BenchmarkPlanet(b *testing.B) {
 	p := testScreen(b)

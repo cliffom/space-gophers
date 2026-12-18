@@ -84,6 +84,7 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkShelters/Intact` | Four intact shelters with a warm cache |
 | `BenchmarkShelters/Damaged` | Four shelters with three impacts each and a warm cache |
 | `BenchmarkShelters/DamageSequence` | Draw all four shelters over the full first wave, including cache refreshes |
+| `BenchmarkSkyGradient` | Blend and fill all 90 bands of the first wave’s sky before drawing the stars and scenery |
 | `BenchmarkPlanet` | The first wave’s radius-26 planet with its ring, without the surrounding sky |
 | `BenchmarkTitleLettering` | The two shaded title words, SPACE and GOPHERS |
 | `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |
@@ -95,6 +96,16 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkSaucer` | One fully visible saucer, advancing its running lights by one tick |
 
 The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Startup work, pixel reads and hashing stay outside the timed loops.
+
+### Sky gradient
+
+For [Turbo Go #257](https://github.com/cliffom/turbo-go/issues/257), `BenchmarkSkyGradient` calls the same [gradient renderer](../cmd/space-gophers/sky.go) as the game. Each draw covers the 960×720 canvas with 90 calls to `FillRectangle`, each 960×8 physical pixels. The timed loop includes color blending and excludes the other sky layers.
+
+```sh
+go test -run '^$' -bench '^BenchmarkSkyGradient$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+```
+
+The Turbo Graphics v0.4.0 baseline on an Apple M4 Max with Go 1.27.5 was **94.52 µs per gradient** (median of six samples). All six samples measured **0 B and 0 allocations per draw**.
 
 ### Procedural sprites
 

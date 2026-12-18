@@ -25,7 +25,7 @@ bench-wave:
 	$(GO) test -run '^$$' -bench '^BenchmarkFullWave$$' -benchmem -benchtime=3x $(GAME)
 
 bench-components:
-	$(GO) test -run '^$$' -bench '^Benchmark(Ship|Hearts|Shots|Text|HUD|HUDNumbers|Shelters|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
+	$(GO) test -run '^$$' -bench '^Benchmark(Ship|Hearts|Shots|Text|HUD|HUDNumbers|Shelters|SkyGradient|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
 
 compare-graphics:
 	@GO="$(GO)" bash scripts/compare-graphics.sh

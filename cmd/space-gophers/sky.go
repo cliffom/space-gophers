@@ -24,9 +24,7 @@ func blend(a, b color, n, d int) color {
 	return part(16) | part(8) | part(0)
 }
 
-func (p pen) sky(t, wave int) {
-	index := max(0, wave-1) % len(landscapes)
-	l := landscapes[index]
+func (p pen) skyGradient(l landscape) {
 	for y := 0; y < height; y += 4 {
 		c := blend(l.sky, l.haze, min(y, 230), 230)
 		if y > 230 {
@@ -34,6 +32,13 @@ func (p pen) sky(t, wave int) {
 		}
 		p.box(0, y, width, 4, c)
 	}
+}
+
+func (p pen) sky(t, wave int) {
+	index := max(0, wave-1) % len(landscapes)
+	l := landscapes[index]
+	p.skyGradient(l)
+
 	// Seeded positions keep the sky stable between frames and replays.
 	seed := uint32(947)
 	random := func(n int) int {
