@@ -151,6 +151,23 @@ func TestMountainCache(t *testing.T) {
 	}
 }
 
+func TestMountainScrollCycle(t *testing.T) {
+	p := testScreen(t)
+	p.mountains(landscapes[0], 0)
+	refreshes := 0
+	for tick := 1; tick <= mountainCycleTicks; tick++ {
+		previous := p.ridges.sprite
+		p.mountains(landscapes[0], tick)
+		if p.ridges.sprite != previous {
+			refreshes++
+		}
+	}
+	// The rear moves 19 times and the front 45, sharing the last refresh.
+	if refreshes != 63 {
+		t.Fatalf("got %d mountain refreshes in %d ticks, want 63", refreshes, mountainCycleTicks)
+	}
+}
+
 // BenchmarkSwarm isolates both poses of the full formation from simulation
 // and scenery. Each iteration draws all 36 bugs, including their appendages.
 func BenchmarkSwarm(b *testing.B) {

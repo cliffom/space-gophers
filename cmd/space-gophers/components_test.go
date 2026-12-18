@@ -100,8 +100,9 @@ func BenchmarkPilot(b *testing.B) {
 	}
 }
 
-// Scrolling advances one tick per draw. The other cases isolate the cost
-// of holding the same view and of moving the foreground every draw.
+// Both ridges move together every 855 ticks (the least common multiple of 45 and 19).
+const mountainCycleTicks = 855
+
 func BenchmarkMountains(b *testing.B) {
 	for _, tc := range []struct {
 		name string
@@ -122,6 +123,21 @@ func BenchmarkMountains(b *testing.B) {
 			}
 		})
 	}
+
+	// Count allocations across a whole cycle so occasional refreshes show up.
+	b.Run("FullCycle", func(b *testing.B) {
+		p := testScreen(b)
+		b.ReportAllocs()
+		for b.Loop() {
+			// Rewind outside the timer. Otherwise tick 855 to 1 adds a refresh.
+			b.StopTimer()
+			p.mountains(landscapes[0], 0)
+			b.StartTimer()
+			for tick := 1; tick <= mountainCycleTicks; tick++ {
+				p.mountains(landscapes[0], tick)
+			}
+		}
+	})
 }
 
 func BenchmarkMoon(b *testing.B) {

@@ -73,6 +73,7 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkMountains/Scrolling` | Advance one tick and draw both ridges, including periodic snapshot refreshes |
 | `BenchmarkMountains/Still` | Redraw an unchanged view from a warm cache |
 | `BenchmarkMountains/Refresh` | Advance 19 ticks to force a refresh, then draw the new view |
+| `BenchmarkMountains/FullCycle` | Draw ticks 1 through 855 as one operation, including all 63 refreshes |
 | `BenchmarkMoon/Gameplay` and `BenchmarkMoon/Title` | One moon at the corresponding screen resolution |
 | `BenchmarkSaucer` | One fully visible saucer, advancing its running lights by one tick |
 
@@ -113,9 +114,13 @@ Each screen reuses a transparent 480×74 canvas and holds only its latest mounta
 
 The two scroll periods align every 855 ticks. With a fixed palette and a warm cache, 63 of those ticks refresh the snapshot. Go reports whole allocations per operation, so `Scrolling` can report zero allocations alongside nonzero bytes. Use `Refresh` to see the cost of a single redraw and capture.
 
+For [Turbo Go #254](https://github.com/cliffom/turbo-go/issues/254), use `FullCycle` to measure all refreshes together. Each iteration draws tick 0 outside the timer to warm the cache and exclude the rewind from the previous cycle. The timed sequence uses the first wave's palette throughout.
+
 ```sh
-go test -run '^$' -bench '^Benchmark(Mountains|Moon|Saucer)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+go test -run '^$' -bench '^BenchmarkMountains$/^FullCycle$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
 ```
+
+The `Canvas.Sprite()` baseline on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.3.0 measured **36.19 ms, 9,292,768 B and 126 allocations per cycle** (medians of six samples). That averages 42.33 µs and 0.147 allocations per tick. Compare the full-cycle allocation count when evaluating `DrawCanvas()`.
 
 ### Pixel references
 
