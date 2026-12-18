@@ -22,7 +22,7 @@ bench:
 	$(GO) test -run '^$$' -bench . -benchmem $(GAME)
 
 bench-components:
-	$(GO) test -run '^$$' -bench '^Benchmark(Ship|Hearts|Shots|Text|HUD|Shelters|Planet|TitleLettering|Pilot)$$' -benchmem $(GAME)
+	$(GO) test -run '^$$' -bench '^Benchmark(Ship|Hearts|Shots|Text|HUD|Shelters|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
 
 compare-graphics:
 	@GO="$(GO)" bash scripts/compare-graphics.sh

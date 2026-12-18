@@ -109,20 +109,37 @@ func (p pen) bug(x, y, kind, step int) {
 	}
 }
 
-func (p pen) saucer(x, y, t int) {
-	p.FillEllipse(x*scale, y*scale, 16, 15, aqua)
-	p.FillEllipse(x*scale, (y+2)*scale, 14, 13, 0x3870bc)
-	p.box(x-4, y-5, 4, 2, ice)
-	p.box(x-12, y-1, 24, 8, 0xcb4763)
-	p.box(x-16, y+1, 32, 4, gold)
-	p.box(x-12, y-1, 24, 2, ice)
-	for i := -2; i <= 2; i++ {
-		c := coral
-		if (i+2+t/5)%3 == 0 {
-			c = ice
+var saucers = makeSaucers()
+
+func makeSaucers() [3]*graphics.Sprite {
+	var poses [3]*graphics.Sprite
+	// The dome is drawn with physical radii. Keep its center fixed while
+	// the five running lights cycle through their three patterns.
+	const x, y = 16, 9
+	art := newArtwork(2*x*scale, 2*y*scale)
+	p := pen{Canvas: art.Canvas}
+	for phase := range poses {
+		art.ClearTransparent()
+		p.FillEllipse(x*scale, y*scale, 16, 15, aqua)
+		p.FillEllipse(x*scale, (y+2)*scale, 14, 13, 0x3870bc)
+		p.box(x-4, y-5, 4, 2, ice)
+		p.box(x-12, y-1, 24, 8, 0xcb4763)
+		p.box(x-16, y+1, 32, 4, gold)
+		p.box(x-12, y-1, 24, 2, ice)
+		for i := -2; i <= 2; i++ {
+			c := coral
+			if (i+2+phase)%len(poses) == 0 {
+				c = ice
+			}
+			p.box(x+i*6-1, y+2, 3, 2, c)
 		}
-		p.box(x+i*6-1, y+2, 3, 2, c)
+		poses[phase] = art.Sprite()
 	}
+	return poses
+}
+
+func (p pen) saucer(x, y, t int) {
+	p.nativeSprite(x, y, saucers[t/5%len(saucers)])
 }
 
 var (

@@ -23,7 +23,7 @@ func testScreen(t testing.TB) pen {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pen{screen}
+	return newPen(screen)
 }
 
 func newFrame() *image.RGBA {
@@ -125,6 +125,29 @@ func TestRenderHashes(t *testing.T) {
 	}
 	if hashes.String() != string(want) {
 		t.Errorf("unexpected Turbo Graphics output, compare with %s\n%s", path, hashes.String())
+	}
+}
+
+func TestMountainCache(t *testing.T) {
+	p := testScreen(t)
+	for _, tc := range []struct {
+		tick, palette int
+		refresh       bool
+	}{
+		{0, 0, true},
+		{18, 0, false},
+		{19, 0, true}, // Front ridge moves.
+		{44, 0, true}, // Skip a few ticks.
+		{45, 0, true}, // Only the rear ridge moves.
+		{45, 1, true}, // Same offsets, different colors.
+		{46, 1, false},
+		{0, 1, true}, // Restart the clock.
+	} {
+		before := p.ridges.sprite
+		p.mountains(landscapes[tc.palette], tc.tick)
+		if changed := p.ridges.sprite != before; changed != tc.refresh {
+			t.Fatalf("tick %d palette %d: refreshed = %t, want %t", tc.tick, tc.palette, changed, tc.refresh)
+		}
 	}
 }
 

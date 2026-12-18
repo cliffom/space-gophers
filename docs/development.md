@@ -70,20 +70,25 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkPlanet` | The first wave’s radius-26 planet with its ring, without the surrounding sky |
 | `BenchmarkTitleLettering` | The two shaded title words, SPACE and GOPHERS |
 | `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |
+| `BenchmarkMountains/Scrolling` | Advance one tick and draw both ridges, including periodic snapshot refreshes |
+| `BenchmarkMountains/Still` | Redraw an unchanged view from a warm cache |
+| `BenchmarkMountains/Refresh` | Advance 19 ticks to force a refresh, then draw the new view |
+| `BenchmarkMoon/Gameplay` and `BenchmarkMoon/Title` | One moon at the corresponding screen resolution |
+| `BenchmarkSaucer` | One fully visible saucer, advancing its running lights by one tick |
 
-The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Sprite preparation, pixel reads and hashing stay outside the timed loops.
+The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Startup work, pixel reads and hashing stay outside the timed loops. The mountain benchmarks time any snapshot refresh required during play.
 
 ### Procedural sprites
 
-The [artwork helper](../cmd/space-gophers/pen.go) starts with a transparent canvas at one pixel per logical unit. Each call to `Canvas.Sprite()` saves an independent copy. The game draws those snapshots at 2×. The moving sky shows through the rings and letter openings.
+The [artwork helper](../cmd/space-gophers/pen.go) starts with a transparent canvas. Each call to `Canvas.Sprite()` saves an independent copy. Most artwork uses logical coordinates and draws at 2×. The moving sky shows through the rings and letter openings.
 
 - [Planet](../cmd/space-gophers/sky.go) draws the rear arc, globe and front arc once for the title and once per gameplay palette.
 - [Title lettering](../cmd/space-gophers/title.go) applies four shading passes to each word. The canvas dimensions include the slant, outline and shadow.
 - The pilot reuses one canvas for the four combinations of blinking eyes and a flashing antenna. Each pose has the same center, so only the draw position changes when the pilot bobs.
 
-The ten snapshots retain 487,528 bytes of pixel data. Sprite construction happens at startup, outside the drawing benchmarks.
+These ten snapshots retain 487,528 bytes of pixel data. Four moons and three saucer poses add another 71,344 bytes. The moons and saucer use physical pixels and draw at 1× to preserve the exact curves of the circles and ellipses.
 
-These workloads match [Turbo Go #251](https://github.com/cliffom/turbo-go/issues/251). To repeat the comparison, run both commands on the direct renderer at `0d51209` and on the snapshot renderer. Both revisions use Turbo Graphics v0.3.0.
+These workloads match [Turbo Go #251](https://github.com/cliffom/turbo-go/issues/251). To repeat the comparison, run both commands on the direct renderer at `0d51209` and on the snapshot renderer at `4137662`. Both revisions use Turbo Graphics v0.3.0.
 
 ```sh
 go test -run '^$' -bench '^Benchmark(Planet|TitleLettering|Pilot|Title)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
@@ -101,6 +106,16 @@ Median time per draw on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.3.0
 | Gameplay tick and redraw | 307.54 µs | 270.33 µs | 12.1% |
 
 The earlier v0.2.1 baseline measured 41.12 µs for the planet, 569.72 µs for both words and 133.29 µs for the pilot.
+
+### Scrolling mountains
+
+Each screen reuses a transparent 480×74 canvas and holds only its latest mountain snapshot. The two ridges move every 45 and 19 ticks. A change to either offset or to the palette triggers a redraw of both ridges and a new snapshot. A rectangle fills the solid area below the ridges.
+
+The two scroll periods align every 855 ticks. With a fixed palette and a warm cache, 63 of those ticks refresh the snapshot. Go reports whole allocations per operation, so `Scrolling` can report zero allocations alongside nonzero bytes. Use `Refresh` to see the cost of a single redraw and capture.
+
+```sh
+go test -run '^$' -bench '^Benchmark(Mountains|Moon|Saucer)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+```
 
 ### Pixel references
 

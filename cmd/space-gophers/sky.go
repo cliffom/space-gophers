@@ -65,10 +65,10 @@ func (p pen) sky(t, wave int) {
 	}
 	if wave == 0 {
 		p.centeredSprite(64, 78, titlePlanet)
-		p.moon(398, 118, 14, l)
+		p.nativeSprite(398, 118, titleMoon)
 	} else {
 		p.centeredSprite(418, 218, wavePlanets[index])
-		p.moon(45, 117, 11, l)
+		p.nativeSprite(45, 117, waveMoons[index])
 	}
 	for i := 0; i < 80; i++ {
 		x, y := random(width), random(55)+252
@@ -77,22 +77,29 @@ func (p pen) sky(t, wave int) {
 	p.mountains(l, t)
 }
 
-func (p pen) moon(x, y, r int, l landscape) {
-	p.FillCircle(x*scale, y*scale, r*scale, l.edge)
-	p.FillCircle((x+2)*scale, (y+2)*scale, (r-1)*scale, l.rock)
-	p.FillCircle((x+4)*scale, (y-4)*scale, r/2, l.haze)
-	p.FillCircle((x-4)*scale, (y+3)*scale, r/3, l.haze)
-}
+var (
+	titlePlanet            = planetSprite(36, landscapes[0])
+	titleMoon              = moonSprite(14, landscapes[0])
+	wavePlanets, waveMoons = makeWaveSprites()
+)
 
-var titlePlanet = planetSprite(36, landscapes[0])
-var wavePlanets = makeWavePlanets()
-
-func makeWavePlanets() [len(landscapes)]*graphics.Sprite {
-	var planets [len(landscapes)]*graphics.Sprite
+func makeWaveSprites() (planets, moons [len(landscapes)]*graphics.Sprite) {
 	for i, l := range landscapes {
 		planets[i] = planetSprite(26, l)
+		moons[i] = moonSprite(11, l)
 	}
-	return planets
+	return planets, moons
+}
+
+func moonSprite(r int, l landscape) *graphics.Sprite {
+	// The second disc extends one logical pixel beyond the first.
+	center := (r + 1) * scale
+	p := newArtwork(2*center+1, 2*center+1)
+	p.FillCircle(center, center, r*scale, l.edge)
+	p.FillCircle(center+2*scale, center+2*scale, (r-1)*scale, l.rock)
+	p.FillCircle(center+4*scale, center-4*scale, r/2, l.haze)
+	p.FillCircle(center-4*scale, center+3*scale, r/3, l.haze)
+	return p.Sprite()
 }
 
 // Project a tilted ring in two passes so the globe occludes its rear arc.
@@ -141,27 +148,51 @@ func planetSprite(r int, l landscape) *graphics.Sprite {
 	return p.Sprite()
 }
 
+const (
+	// The rear peaks rise at most 31+13+5 pixels above row 311.
+	mountainTop = 262
+	// Below the lowest foreground highlights the whole band is solid ink.
+	mountainBottom = 336
+	rearTicks      = 45
+	frontTicks     = 19
+)
+
+// Copies of a pen share its scratch canvas and most recent snapshot.
+type mountainCache struct {
+	art         artwork
+	sprite      *graphics.Sprite
+	palette     landscape
+	rear, front int
+}
+
 func (p pen) mountains(l landscape, t int) {
-	// Different scrolling speeds for the two ridges. Stepped faces and
-	// broken highlights suggest individual lit crags at this resolution.
-	for layer := 0; layer < 2; layer++ {
-		for x := 0; x < width; x += 2 {
-			u := x + t/(45-layer*26) + layer*101
-			h := abs(u%126-63)/2 + abs(u%54-27)/2 + abs(u%22-11)/2
-			y := 311 + layer*18 - h + (u*13%7)/3
-			body, light := l.rock, l.edge
-			if layer == 1 {
-				body, light = ink, l.rock
-			}
-			p.box(x, y, 2, height-y, body)
-			v := 1
-			if u%126 > 62 {
-				v += (h * 2 / 3) * (u%16 + 8) / 23
-			}
-			p.box(x, y, 2, v, light)
-			if u%8 < 4 {
-				p.box(x, y+v+2, 2, 2, light)
-			}
+	m := p.ridges
+	rear, front := t/rearTicks, t/frontTicks
+	if m.sprite == nil || m.rear != rear || m.front != front || m.palette != l {
+		m.art.ClearTransparent()
+		m.art.ridge(rear, 311, l.rock, l.edge)
+		m.art.ridge(front+101, 329, ink, l.rock)
+		m.sprite = m.art.Sprite()
+		m.rear, m.front, m.palette = rear, front, l
+	}
+	p.DrawSprite(0, mountainTop*scale, m.sprite, scale)
+	p.box(0, mountainBottom, width, height-mountainBottom, ink)
+}
+
+// Stepped faces and broken highlights suggest individual lit crags.
+func (a artwork) ridge(offset, base int, body, light color) {
+	for x := 0; x < width; x += 2 {
+		u := x + offset
+		h := abs(u%126-63)/2 + abs(u%54-27)/2 + abs(u%22-11)/2
+		y := base - h + (u*13%7)/3
+		a.box(x, y-mountainTop, 2, mountainBottom-y, body)
+		v := 1
+		if u%126 > 62 {
+			v += (h * 2 / 3) * (u%16 + 8) / 23
+		}
+		a.box(x, y-mountainTop, 2, v, light)
+		if u%8 < 4 {
+			a.box(x, y-mountainTop+v+2, 2, 2, light)
 		}
 	}
 }

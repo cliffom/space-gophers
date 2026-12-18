@@ -26,7 +26,7 @@ func main() {
 	go sounds.run()
 	defer close(sounds)
 	clock := simulationClock{autoplay: *autoplay}
-	p := pen{screen}
+	p := newPen(screen)
 	g.draw(p)
 	err = screen.Animate(func(in graphics.Input) bool {
 		now := time.Now()

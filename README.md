@@ -22,7 +22,7 @@ For a hands-free tour, run `go run ./cmd/space-gophers -demo`. The pilot plays t
 
 The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. The [sprite renderer](cmd/space-gophers/sprites.go) uses Turbo Graphics to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses a sprite for each colored glyph.
 
-At startup, the game draws the [ringed planets](cmd/space-gophers/sky.go), [title lettering and pilot poses](cmd/space-gophers/title.go) on transparent canvases. Turbo Graphics v0.3.0's `Canvas.Sprite()` saves each drawing for reuse over the moving sky.
+At startup, the game draws the [ringed planets and moons](cmd/space-gophers/sky.go), [saucer lights](cmd/space-gophers/sprites.go), [title lettering and pilot poses](cmd/space-gophers/title.go) on transparent canvases. Turbo Graphics v0.3.0's `Canvas.Sprite()` saves each drawing for reuse over the moving sky. The mountain snapshot updates when either ridge scrolls or the palette changes.
 
 Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
 
@@ -38,6 +38,6 @@ Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebi
 | `make test` | Run gameplay and rendering tests |
 | `make verify-pixels` | Recheck the 2,074-frame replay and 11 reference scenes without the test cache |
 | `make bench` | Measure frame time and allocations offscreen |
-| `make bench-components` | Measure the ship, hearts, projectiles, text, HUD, shelters, planet, title lettering and pilot separately |
+| `make bench-components` | Measure individual [drawing components](docs/development.md#checking-a-turbo-graphics-upgrade), including mountain reuse and refreshes |
 | `make compare-graphics GRAPHICS=../turbo-golang/graphics` | [Compare the pinned library with a local checkout or release](docs/development.md#checking-a-turbo-graphics-upgrade) |
 | `make clean` | Remove the compiled game from `bin/` |

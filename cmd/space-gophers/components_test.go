@@ -99,3 +99,54 @@ func BenchmarkPilot(b *testing.B) {
 		tick++
 	}
 }
+
+// Scrolling advances one tick per draw. The other cases isolate the cost
+// of holding the same view and of moving the foreground every draw.
+func BenchmarkMountains(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		step int
+	}{
+		{"Scrolling", 1},
+		{"Still", 0},
+		{"Refresh", frontTicks},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			p := testScreen(b)
+			p.mountains(landscapes[0], 0)
+			tick := 0
+			b.ReportAllocs()
+			for b.Loop() {
+				tick += tc.step
+				p.mountains(landscapes[0], tick)
+			}
+		})
+	}
+}
+
+func BenchmarkMoon(b *testing.B) {
+	p := testScreen(b)
+	b.Run("Gameplay", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			p.nativeSprite(45, 117, waveMoons[0])
+		}
+	})
+	b.Run("Title", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			p.nativeSprite(398, 118, titleMoon)
+		}
+	})
+}
+
+// Keep the saucer on screen while its lights cycle through all three poses.
+func BenchmarkSaucer(b *testing.B) {
+	p := testScreen(b)
+	tick := 0
+	b.ReportAllocs()
+	for b.Loop() {
+		p.saucer(width/2, bonusY, tick)
+		tick++
+	}
+}

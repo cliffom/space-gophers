@@ -3,10 +3,17 @@ package main
 import "github.com/cliffom/turbo-go/graphics"
 
 type color = graphics.Color
-type pen struct{ *graphics.Canvas }
 
-// Artwork is drawn at one pixel per logical unit. Only the finished sprite
-// is scaled when the pen draws it on the screen.
+type pen struct {
+	*graphics.Canvas
+	ridges *mountainCache
+}
+
+func newPen(screen *graphics.Canvas) pen {
+	return pen{Canvas: screen, ridges: &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)}}
+}
+
+// Artwork uses the native coordinates of its transparent canvas.
 type artwork struct{ *graphics.Canvas }
 
 func newArtwork(w, h int) artwork {
@@ -24,6 +31,11 @@ func (a artwork) box(x, y, w, h int, c color) {
 
 func (p pen) centeredSprite(x, y int, s *graphics.Sprite) {
 	p.DrawSprite((x-s.Width()/2)*scale, (y-s.Height()/2)*scale, s, scale)
+}
+
+// The moon and saucer use curves drawn at screen resolution.
+func (p pen) nativeSprite(x, y int, s *graphics.Sprite) {
+	p.DrawSprite(x*scale-s.Width()/2, y*scale-s.Height()/2, s, 1)
 }
 
 const (
