@@ -22,6 +22,15 @@ go test -run '^$' -bench . -benchmem ./cmd/space-gophers
 
 The gameplay benchmark measures one simulation tick and a full redraw, cycling through the first wave. The title benchmark draws the animated marquee. All benchmarks exclude window presentation, input polling and audio playback.
 
+### Full-wave allocations
+
+Run `make bench-wave` to measure all 1,882 updates and redraws as one operation. Go reports whole allocations per operation, so a per-tick benchmark can round occasional allocations down to zero. Each variant runs three waves and reports time, bytes and allocations per wave.
+
+- `BenchmarkFullWave/Fresh` starts each wave with empty, zero-capacity shot and explosion slices. The measurement includes growing both slices during play.
+- `BenchmarkFullWave/Reused` runs the demo once before timing to establish the slice capacities. Each measured wave starts from the same initial game state with those backing arrays available for reuse.
+
+[TestFullWaveAllocations](../cmd/space-gophers/game_test.go) requires the pilot to reach wave two after 1,882 ticks with zero heap allocations using the warmed slices. Both benchmarks create the screen and drawing caches before timing begins and include all cache refreshes during play. Pixel verification runs separately.
+
 ### Drawing the swarm
 
 Each bug uses two sprites. `NewSprite` resolves the colors for the body and feet once at startup. The feet move one logical pixel to either side, half the width of an artwork cell. Drawing them separately preserves both poses with the same artwork. The side appendages still use rectangles.
@@ -39,7 +48,7 @@ Both swarm renderers allocated zero bytes per iteration. All nine game frames an
 
 At startup, [pen.go](../cmd/space-gophers/pen.go) turns each 5×7 bitmap into a sprite for each text color. All sizes reuse those sprites. A space advances the cursor by the same six columns as a visible character. When adding a text color, include it in `makeFonts`.
 
-The HUD formats the score, best score and wave with `strconv.AppendInt` in a local buffer. It pads the numbers to a minimum of six, six and two digits respectively. Longer values keep all their digits.
+The HUD and floating scores share a [number renderer](../cmd/space-gophers/draw.go) that uses `strconv.AppendInt` in a local buffer. The HUD pads the score and best score to six digits and the wave to two. Floating scores use no padding. Longer values keep all their digits.
 
 Each 3×3 shelter brick uses one of twelve [sprites](../cmd/space-gophers/sprites.go). The row selects one of three base colors, the cell above determines whether the top is highlighted, and every third diagonal has a stripe.
 

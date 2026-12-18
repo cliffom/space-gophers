@@ -227,6 +227,61 @@ func BenchmarkGameplay(b *testing.B) {
 	}
 }
 
+// Let the demo determine the slice capacities, then reset all gameplay state.
+func startGameWithWarmSlices() game {
+	prev := startGame()
+	for range waveFrames {
+		prev.update(demo(&prev))
+	}
+	g := startGame()
+	g.shots = prev.shots[:0]
+	g.bursts = prev.bursts[:0]
+	return g
+}
+
+// Copy the starting state so each run plays the same ticks as BenchmarkGameplay.
+func playFirstWave(p pen, g game) game {
+	for range waveFrames {
+		g.update(demo(&g))
+		g.draw(p)
+	}
+	return g
+}
+
+func BenchmarkFullWave(b *testing.B) {
+	for _, tc := range []struct {
+		name  string
+		start func() game
+	}{
+		{"Fresh", startGame},
+		{"Reused", startGameWithWarmSlices},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			p := testScreen(b)
+			start := tc.start()
+			b.ReportAllocs()
+			for b.Loop() {
+				playFirstWave(p, start)
+			}
+		})
+	}
+}
+
+func TestFullWaveAllocations(t *testing.T) {
+	p := testScreen(t)
+	start := startGameWithWarmSlices()
+	var end game
+	allocs := testing.AllocsPerRun(1, func() {
+		end = playFirstWave(p, start)
+	})
+	if end.wave != 2 || end.tick != waveFrames {
+		t.Fatalf("finished at wave %d tick %d, want wave 2 tick %d", end.wave, end.tick, waveFrames)
+	}
+	if allocs != 0 {
+		t.Fatalf("got %g allocations over %d ticks with reused slices, want zero", allocs, waveFrames)
+	}
+}
+
 func BenchmarkTitle(b *testing.B) {
 	p := testScreen(b)
 	var g game

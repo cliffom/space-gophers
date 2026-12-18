@@ -1,7 +1,7 @@
 GO ?= go
 GAME := ./cmd/space-gophers
 
-.PHONY: build run demo test verify-pixels bench bench-components compare-graphics clean
+.PHONY: build run demo test verify-pixels bench bench-wave bench-components compare-graphics clean
 
 build:
 	$(GO) build -o bin/ $(GAME)
@@ -20,6 +20,9 @@ verify-pixels:
 
 bench:
 	$(GO) test -run '^$$' -bench . -benchmem $(GAME)
+
+bench-wave:
+	$(GO) test -run '^$$' -bench '^BenchmarkFullWave$$' -benchmem -benchtime=3x $(GAME)
 
 bench-components:
 	$(GO) test -run '^$$' -bench '^Benchmark(Ship|Hearts|Shots|Text|HUD|HUDNumbers|Shelters|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)

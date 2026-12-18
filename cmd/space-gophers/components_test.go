@@ -58,9 +58,9 @@ func BenchmarkHUDNumbers(b *testing.B) {
 	p := testScreen(b)
 	b.ReportAllocs()
 	for b.Loop() {
-		p.hudNumber(79, 12345, 6, ice)
-		p.hudNumber(188, 123456, 6, gold)
-		p.hudNumber(312, 1, 2, ice)
+		p.number(79, 10, 3, 12345, 6, ice)
+		p.number(188, 10, 3, 123456, 6, gold)
+		p.number(312, 10, 3, 1, 2, ice)
 	}
 }
 

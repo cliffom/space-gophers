@@ -70,7 +70,7 @@ func (p pen) battle(g *game) {
 			}
 		}
 		if b.points != 0 && b.age > 3 {
-			p.text(b.x, b.y-b.age/2, 2, strconv.Itoa(b.points), ice)
+			p.number(b.x, b.y-b.age/2, 2, b.points, 0, ice)
 		}
 	}
 }
@@ -145,11 +145,11 @@ func (p pen) hud(g *game) {
 	p.box(0, 0, width, 32, ink)
 	p.box(0, 31, width, 1, 0x433774)
 	p.text(29, 12, 2, "SCORE", aqua)
-	p.hudNumber(79, g.score, 6, ice)
+	p.number(79, 10, 3, g.score, 6, ice)
 	p.text(142, 12, 2, "BEST", lilac)
-	p.hudNumber(188, g.best, 6, gold)
+	p.number(188, 10, 3, g.best, 6, gold)
 	p.text(280, 12, 2, "WAVE", aqua)
-	p.hudNumber(312, g.wave, 2, ice)
+	p.number(312, 10, 3, g.wave, 2, ice)
 	p.text(387, 12, 2, "LIVES", lilac)
 	p.hearts(g.lives)
 	p.box(0, 328, width, 32, ink)
@@ -174,11 +174,12 @@ func (p pen) hud(g *game) {
 	p.text(368, 341, 2, "P  PAUSE    H  HELP    M  "+soundAction(g.muted), lilac)
 }
 
-func (p pen) hudNumber(x, n, width int, c color) {
+// The HUD pads to two or six digits. Floating scores use zero for no padding.
+func (p pen) number(x, y, size, n, width int, c color) {
 	var buf [20]byte // Enough for any signed 64-bit integer.
 	digits := strconv.AppendInt(buf[:0], int64(n), 10)
 	padding := "000000"[:max(0, width-len(digits))]
-	p.text(x, 10, 3, padding+string(digits), c)
+	p.text(x, y, size, padding+string(digits), c)
 }
 
 func (p pen) panel(y, h int) {
