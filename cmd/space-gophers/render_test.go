@@ -128,6 +128,66 @@ func TestRenderHashes(t *testing.T) {
 	}
 }
 
+func TestShelterCache(t *testing.T) {
+	p := testScreen(t)
+	g := startGame()
+	draw := func() {
+		p.Clear(ink)
+		p.shelters(g.covers[:])
+	}
+	// Inspect the top of a brick in column four.
+	check := func(i, row int, want color) {
+		t.Helper()
+		got := p.GetPixel((coverLeft(i)+4*brick)*scale, (coverY+row*brick)*scale)
+		if got != want {
+			t.Fatalf("shelter %d row %d: got %#06x, want %#06x", i, row, got, want)
+		}
+	}
+	const body, highlight = 0x46d7da, 0xb7fff5
+	draw()
+	check(0, 1, body)
+	check(0, 3, body)
+
+	g.covers[0].damage(4*brick, brick)
+	draw()
+	check(0, 1, ink)
+	check(0, 3, highlight) // The hit removed the brick above this one.
+	check(1, 1, body)
+
+	g.covers[0] = shelter{}
+	draw()
+	check(0, 3, ink)
+	g.newWave()
+	draw()
+	check(0, 1, body)
+	check(0, 3, body)
+}
+
+func TestShelterDamageSequence(t *testing.T) {
+	p := testScreen(t)
+	frames := shelterSequence()
+	var refreshes [coverCount]int
+	for _, covers := range frames {
+		for i, bits := range covers {
+			if p.covers[i].update(bits) {
+				refreshes[i]++
+			}
+		}
+	}
+	// Includes the initial draw of each shelter.
+	if want := [coverCount]int{14, 18, 11, 4}; refreshes != want {
+		t.Fatalf("shelter refreshes = %v, want %v", refreshes, want)
+	}
+	allocs := testing.AllocsPerRun(1, func() {
+		for i := range frames {
+			p.shelters(frames[i][:])
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("got %g allocations drawing the shelter damage sequence, want zero", allocs)
+	}
+}
+
 func TestMountainCache(t *testing.T) {
 	p := testScreen(t)
 	for _, tc := range []struct {

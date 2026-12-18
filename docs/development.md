@@ -39,7 +39,11 @@ Both swarm renderers allocated zero bytes per iteration. All nine game frames an
 
 At startup, [pen.go](../cmd/space-gophers/pen.go) turns each 5×7 bitmap into a sprite for each text color. All sizes reuse those sprites. A space advances the cursor by the same six columns as a visible character. When adding a text color, include it in `makeFonts`.
 
-Each 3×3 shelter brick uses one of twelve [sprites](../cmd/space-gophers/sprites.go). The row selects one of three base colors, the cell above determines whether the top is highlighted, and every third diagonal has a stripe. The renderer reads the current shelter bits on each draw, so damage exposes new highlights immediately.
+Each 3×3 shelter brick uses one of twelve [sprites](../cmd/space-gophers/sprites.go). The row selects one of three base colors, the cell above determines whether the top is highlighted, and every third diagonal has a stripe.
+
+Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of pixel data in total. When any of a shelter's eight rows changes, the [renderer](../cmd/space-gophers/draw.go) clears that canvas and redraws the surviving bricks, including newly exposed highlights. Each frame, `DrawCanvas()` places the nonempty shelters over the sky at 2× scale.
+
+`BenchmarkShelters/DamageSequence` records the same 1,882 first-wave states as the pixel replay before starting the timer. Each iteration draws the whole sequence, including 47 shelter redraws across 44 frames. The [regression tests](../cmd/space-gophers/render_test.go) check the redraw count for each shelter and require zero allocations across the sequence.
 
 ### Checking a Turbo Graphics upgrade
 
@@ -65,8 +69,9 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
 | `BenchmarkText` | The SCORE label at 2× and six preformatted digits at 3× |
 | `BenchmarkHUD` | The full in-game display, including score formatting, with 12,345 points |
-| `BenchmarkShelters/Intact` | Four intact shelters |
-| `BenchmarkShelters/Damaged` | Four shelters with three impacts each |
+| `BenchmarkShelters/Intact` | Four intact shelters with a warm cache |
+| `BenchmarkShelters/Damaged` | Four shelters with three impacts each and a warm cache |
+| `BenchmarkShelters/DamageSequence` | Draw all four shelters over the full first wave, including cache refreshes |
 | `BenchmarkPlanet` | The first wave’s radius-26 planet with its ring, without the surrounding sky |
 | `BenchmarkTitleLettering` | The two shaded title words, SPACE and GOPHERS |
 | `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |

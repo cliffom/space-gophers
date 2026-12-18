@@ -35,7 +35,7 @@ type game struct {
 	x, cooldown, immune, charge, power int
 	pulseX, delay                      int
 	fleet                              formation
-	covers                             [4]shelter
+	covers                             [coverCount]shelter
 	shots                              []shot
 	bursts                             []burst
 	bonusX, bonusDX, bonusTimer        int

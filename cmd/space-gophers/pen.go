@@ -7,10 +7,19 @@ type color = graphics.Color
 type pen struct {
 	*graphics.Canvas
 	ridges *mountainCache
+	covers *[coverCount]shelterCache
 }
 
 func newPen(screen *graphics.Canvas) pen {
-	return pen{Canvas: screen, ridges: &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)}}
+	p := pen{
+		Canvas: screen,
+		ridges: &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)},
+		covers: new([coverCount]shelterCache),
+	}
+	for i := range p.covers {
+		p.covers[i].art = newArtwork(coverCols*brick, coverRows*brick)
+	}
+	return p
 }
 
 // Artwork uses the native coordinates of its transparent canvas.

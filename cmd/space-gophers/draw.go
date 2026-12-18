@@ -75,25 +75,44 @@ func (p pen) battle(g *game) {
 	}
 }
 
+type shelterCache struct {
+	art  artwork
+	bits shelter
+}
+
+// Redraw the whole shelter when damage changes which bricks are exposed.
+func (s *shelterCache) update(b shelter) bool {
+	if s.bits == b {
+		return false
+	}
+	s.bits = b
+	s.art.ClearTransparent()
+	for row, bits := range b {
+		bricks := brickRows[row]
+		for col := range coverCols {
+			if bits&(1<<col) == 0 {
+				continue
+			}
+			pair := bricks.normal
+			if row == 0 || b[row-1]&(1<<col) == 0 {
+				pair = bricks.exposed
+			}
+			tile := pair.plain
+			if (row+col)%3 == 0 {
+				tile = pair.striped
+			}
+			s.art.DrawSprite(col*brick, row*brick, tile, 1)
+		}
+	}
+	return true
+}
+
 func (p pen) shelters(covers []shelter) {
 	for i, b := range covers {
-		for row, bits := range b {
-			bricks := brickRows[row]
-			for col := range coverCols {
-				if bits&(1<<col) == 0 {
-					continue
-				}
-				pair := bricks.normal
-				if row == 0 || b[row-1]&(1<<col) == 0 {
-					pair = bricks.exposed
-				}
-				tile := pair.plain
-				if (row+col)%3 == 0 {
-					tile = pair.striped
-				}
-				x, y := coverLeft(i)+col*brick, coverY+row*brick
-				p.DrawSprite(x*scale, y*scale, tile, scale)
-			}
+		s := &p.covers[i]
+		s.update(b)
+		if b != (shelter{}) {
+			p.DrawCanvas(coverLeft(i)*scale, coverY*scale, s.art.Canvas, scale)
 		}
 	}
 }

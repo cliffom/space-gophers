@@ -58,6 +58,7 @@ func BenchmarkShelters(b *testing.B) {
 	p := testScreen(b)
 	g := startGame()
 	draw := func(b *testing.B) {
+		p.shelters(g.covers[:])
 		b.ReportAllocs()
 		for b.Loop() {
 			p.shelters(g.covers[:])
@@ -70,6 +71,28 @@ func BenchmarkShelters(b *testing.B) {
 		g.covers[i].damage(12*brick, 6*brick)
 	}
 	b.Run("Damaged", draw)
+
+	b.Run("DamageSequence", func(b *testing.B) {
+		p := testScreen(b)
+		frames := shelterSequence()
+		b.ReportAllocs()
+		for b.Loop() {
+			for i := range frames {
+				p.shelters(frames[i][:])
+			}
+		}
+	})
+}
+
+// Record the same first wave as TestFullReplay so timing excludes simulation.
+func shelterSequence() [][coverCount]shelter {
+	g := startGame()
+	frames := make([][coverCount]shelter, waveFrames)
+	for i := range frames {
+		frames[i] = g.covers
+		g.update(demo(&g))
+	}
+	return frames
 }
 
 // Use the first wave's ringed planet, without the rest of the sky.

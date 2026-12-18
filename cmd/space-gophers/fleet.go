@@ -95,10 +95,11 @@ func (g *game) moveBonus() {
 }
 
 const (
-	coverY    = 257
-	coverRows = 8
-	coverCols = 16
-	brick     = 3
+	coverCount = 4
+	coverY     = 257
+	coverRows  = 8
+	coverCols  = 16
+	brick      = 3
 )
 
 type shelter [coverRows]uint16
