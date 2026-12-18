@@ -1,7 +1,7 @@
 GO ?= go
 GAME := ./cmd/space-gophers
 
-.PHONY: build run demo test bench clean
+.PHONY: build run demo test verify-pixels bench bench-components compare-graphics clean
 
 build:
 	$(GO) build -o bin/ $(GAME)
@@ -15,8 +15,17 @@ demo:
 test:
 	$(GO) test ./...
 
+verify-pixels:
+	$(GO) test -count=1 -v -run '^Test(RenderHashes|FullReplay)$$' $(GAME)
+
 bench:
 	$(GO) test -run '^$$' -bench . -benchmem $(GAME)
+
+bench-components:
+	$(GO) test -run '^$$' -bench '^Benchmark(Ship|Hearts|Shots)$$' -benchmem $(GAME)
+
+compare-graphics:
+	@GO="$(GO)" bash scripts/compare-graphics.sh
 
 clean:
 	$(RM) bin/space-gophers bin/space-gophers.exe

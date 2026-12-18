@@ -26,8 +26,13 @@ func testScreen(t testing.TB) pen {
 	return pen{screen}
 }
 
-func pixelsOf(p pen) *image.RGBA {
-	im := image.NewRGBA(image.Rect(0, 0, width*scale, height*scale))
+func newFrame() *image.RGBA {
+	return image.NewRGBA(image.Rect(0, 0, width*scale, height*scale))
+}
+
+// Reuse one RGBA buffer across frames. Hashing the full replay otherwise
+// allocates over 5 GiB of short-lived images.
+func readPixels(p pen, im *image.RGBA) {
 	for y := range im.Rect.Dy() {
 		for x := range im.Rect.Dx() {
 			c := p.GetPixel(x, y)
@@ -35,7 +40,6 @@ func pixelsOf(p pen) *image.RGBA {
 			im.Pix[i], im.Pix[i+1], im.Pix[i+2], im.Pix[i+3] = byte(c>>16), byte(c>>8), byte(c), 255
 		}
 	}
-	return im
 }
 
 func save(t *testing.T, name string, im *image.RGBA) {
@@ -52,10 +56,11 @@ func save(t *testing.T, name string, im *image.RGBA) {
 
 func TestRenderHashes(t *testing.T) {
 	p := testScreen(t)
+	im := newFrame()
 	var g game
 	var hashes strings.Builder
 	record := func(name string) {
-		im := pixelsOf(p)
+		readPixels(p, im)
 		if *capture != "" {
 			save(t, name, im)
 		}
@@ -88,7 +93,8 @@ func TestRenderHashes(t *testing.T) {
 		}
 		if *capture != "" && i < 720 && i%3 == 0 {
 			g.draw(p)
-			save(t, fmt.Sprintf("play%03d", i/3), pixelsOf(p))
+			readPixels(p, im)
+			save(t, fmt.Sprintf("play%03d", i/3), im)
 		}
 	}
 	g.end()

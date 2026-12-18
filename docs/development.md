@@ -37,18 +37,48 @@ Both swarm renderers allocated zero bytes per iteration. All nine game frames an
 
 ### Checking a Turbo Graphics upgrade
 
-Run `go test -count=1 -run TestRenderHashes ./cmd/space-gophers` before and after changing the graphics dependency. The test reads each canvas with `GetPixel` and compares SHA-256 hashes of row-major RGBA bytes against the [reference frames](../cmd/space-gophers/testdata/render_hashes.txt).
+Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the three drawing benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To inspect the frames, run the following commands from the project root. The capture also includes the first 12 seconds of play at 20 frames per second.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version such as `v0.2.1` or the directory containing the candidate graphics module to `make compare-graphics`. These commands run a same-version control using the current pin and compare a local development checkout.
+
+```sh
+make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-go/graphics)" ROUNDS=1
+make compare-graphics GRAPHICS=../turbo-golang/graphics
+```
+
+The [comparison script](../scripts/compare-graphics.sh) uses Bash and temporary Go module files with `GOWORK=off`. It leaves the game's dependency files alone. Both builds must pass both pixel checks before timing starts. A mismatch stops the run and reports the frame and expected and actual hashes.
+
+By default the script runs six pairs, alternating which build goes first. Each build runs the full benchmark suite at 450 ms per sample and a separate `BenchmarkGameplay` sample of exactly 1,882 updates. The fixed run gives both builds the same sequence of game states. The summary compares median ns/op. Negative changes mean less time. Check the spread across rounds before interpreting small differences.
+
+Each run gets its own directory under `benchmark-results/`. It contains `versions.txt`, verification logs, `summary.txt` and raw Go benchmark output including bytes and allocations per operation. The time-based samples are in `baseline.txt` and `candidate.txt`. The matching `-wave.txt` files contain the fixed-length samples.
+
+| Component benchmark | One measured operation |
+| --- | --- |
+| `BenchmarkShip` | One ship and its exhaust, alternating normal and charged palettes every 48 ticks |
+| `BenchmarkHearts` | Three life icons, two full and one empty |
+| `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
+
+The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Sprite preparation, pixel reads and hashing stay outside the timed loops.
+
+### Pixel references
+
+Both tests read the 960×720 canvas with `GetPixel` and hash row-major RGBA bytes using SHA-256. The reference files are independent of local benchmark output.
+
+- [TestFullReplay](../cmd/space-gophers/replay_test.go) checks [2,074 hashes](../cmd/space-gophers/testdata/replay_hashes.txt) from the original sprite comparison. Frames `game 0` through `game 1881` cover every first-wave tick, starting before the first pilot input. Frames `cases 0` through `cases 191` exercise all four life counts across 48 exhaust ticks, both ship palettes, clipped sprites and overlapping shots. The case index is `lives * 48 + tick`.
+- [TestRenderHashes](../cmd/space-gophers/render_test.go) checks [11 scenes](../cmd/space-gophers/testdata/render_hashes.txt), including menus, gameplay, a second wave and both bug poses at the canvas edges.
+
+To capture the first failing replay frame, run the following from the project root. Running the same command with `TestRenderHashes` instead saves its 11 scenes and the first 12 seconds of gameplay at 20 frames per second.
 
 ```sh
 mkdir -p /tmp/space-gophers-frames
-go test -count=1 -run TestRenderHashes ./cmd/space-gophers -args -capture=/tmp/space-gophers-frames
+go test -count=1 -run '^TestFullReplay$' ./cmd/space-gophers -args -capture=/tmp/space-gophers-frames
 ```
 
-For an intentional visual change, review the PNG files before replacing the hashes.
+Investigate differences during upgrades. Only replace references for an intentional visual change after reviewing the output. Each command below updates one reference file. Review the diff and rerun the checks.
 
 ```sh
-go test -count=1 -run TestRenderHashes ./cmd/space-gophers -args -update-render-hashes
-go test ./...
+go test -count=1 -run '^TestRenderHashes$' ./cmd/space-gophers -args -update-render-hashes
+go test -count=1 -run '^TestFullReplay$' ./cmd/space-gophers -args -update-replay-hashes
+git diff -- cmd/space-gophers/testdata
+make verify-pixels
 ```

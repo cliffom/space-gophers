@@ -76,17 +76,7 @@ func (p pen) battle(g *game) {
 		p.Circle(g.pulseX*scale, shipY*scale, r, ice)
 		p.Circle(g.pulseX*scale, shipY*scale, r+4, aqua)
 	}
-	for _, s := range g.shots {
-		if s.dy >= 0 {
-			p.DrawSprite((s.x-3)*scale, (s.y-10)*scale, enemyShot, scale)
-			continue
-		}
-		beam := normalLaser
-		if s.charged {
-			beam = chargedLaser
-		}
-		p.DrawSprite((s.x-2)*scale, s.y*scale, beam, scale)
-	}
+	p.shots(g.shots)
 	if g.lives > 0 && (g.immune/5)%2 == 0 {
 		p.ship(g.x, shipY, g.tick, g.power > 0)
 	}
@@ -108,6 +98,30 @@ func (p pen) battle(g *game) {
 	}
 }
 
+func (p pen) shots(shots []shot) {
+	for _, s := range shots {
+		if s.dy >= 0 {
+			p.DrawSprite((s.x-3)*scale, (s.y-10)*scale, enemyShot, scale)
+			continue
+		}
+		beam := normalLaser
+		if s.charged {
+			beam = chargedLaser
+		}
+		p.DrawSprite((s.x-2)*scale, s.y*scale, beam, scale)
+	}
+}
+
+func (p pen) hearts(lives int) {
+	for i := range 3 {
+		heart := emptyHeart
+		if i < lives {
+			heart = fullHeart
+		}
+		p.DrawSprite((412+20*i)*scale, 10*scale, heart, 2*scale)
+	}
+}
+
 func (p pen) hud(g *game) {
 	p.box(0, 0, width, 32, ink)
 	p.box(0, 31, width, 1, 0x433774)
@@ -118,13 +132,7 @@ func (p pen) hud(g *game) {
 	p.text(280, 12, 2, "WAVE", aqua)
 	p.text(312, 10, 3, digits(g.wave, 2), ice)
 	p.text(387, 12, 2, "LIVES", lilac)
-	for i := range 3 {
-		heart := emptyHeart
-		if i < g.lives {
-			heart = fullHeart
-		}
-		p.DrawSprite((412+20*i)*scale, 10*scale, heart, 2*scale)
-	}
+	p.hearts(g.lives)
 	p.box(0, 328, width, 32, ink)
 	p.box(0, 328, width, 1, 0x6f538a)
 	p.text(29, 341, 2, "PULSE", aqua)
