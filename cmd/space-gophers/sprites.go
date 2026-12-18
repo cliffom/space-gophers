@@ -2,6 +2,15 @@ package main
 
 import "github.com/cliffom/turbo-go/graphics"
 
+// All artwork is built into the game, so invalid rows are a programming error.
+func mustSprite(art []string, palette map[rune]color) *graphics.Sprite {
+	s, err := graphics.NewSprite(art, palette)
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
 // The four swarms share an eye and rim palette, with a different shell,
 // silhouette and animated appendages for each row.
 var bugs = [rows][9]string{
@@ -65,15 +74,11 @@ func makeBugSprites() [rows]bugSprite {
 	for kind, art := range bugs {
 		c := shells[kind]
 		palette := map[rune]color{'+': c[0], '*': c[1], '-': c[2], 'o': ice, '#': ink}
-		part := func(lines []string) *graphics.Sprite {
-			s, err := graphics.NewSprite(lines, palette)
-			if err != nil {
-				panic(err) // Invalid built-in artwork.
-			}
-			return s
-		}
 		last := len(art) - 1
-		sprites[kind] = bugSprite{part(art[:last]), part(art[last:])}
+		sprites[kind] = bugSprite{
+			body: mustSprite(art[:last], palette),
+			feet: mustSprite(art[last:], palette),
+		}
 	}
 	return sprites
 }
@@ -120,31 +125,98 @@ func (p pen) saucer(x, y, t int) {
 	}
 }
 
+var (
+	normalShip  = shipSprite(0xff7839)
+	chargedShip = shipSprite(aqua)
+)
+
+func shipSprite(trim color) *graphics.Sprite {
+	return mustSprite([]string{
+		"        AAAA      AAAA         ",
+		"        AAAA      AAAA         ",
+		"        ABBBBBBBBBBBBB         ",
+		"   #WWW#ABWWWWWBWWWWWB #WWW#   ",
+		"   #WWW# BWW##WBW##WWB #WWW#   ",
+		"   #WWW# BWW##WBW##WWB #WWW#   ",
+		"   #OOO# BWW##WBW##WWB #OOO#   ",
+		"   #OOO# BWWWWWBWWWWWB #OOO#   ",
+		"   #OOO# BBBBY###YBBBB #OOO#   ",
+		"   #OOO# BBBBYYYYYBBBB #OOO#   ",
+		"   #OOO# BBBBBBBBBBBBB #OOO#   ",
+		"OOOWWWWWWWWWWWWWWWWWWWWWWWWWOOO",
+		"OOOWWWWWWWWWWWWWWWWWWWWWWWWWOOO",
+		"OOOWWWWWWOOOOOOOOOOOOOWWWWWWOOO",
+		"OOOSSSSSSOOOOOOOOOOOOOSSSSSSOOO",
+		"OOOSSSSSSOO##YYYYY##OOSSSSSSOOO",
+		"OOOSSSSSSOO#########OOSSSSSSOOO",
+		"   ##### OOOOOOOOOOOOO #####   ",
+	}, map[rune]color{
+		'#': ink, 'W': ice, 'A': aqua, 'O': trim,
+		'B': 0x38c8dd, 'Y': gold, 'S': 0x5175ae,
+	})
+}
+
 func (p pen) ship(x, y, t int, charged bool) {
-	body := color(0xff7839)
+	body := normalShip
 	if charged {
-		body = aqua
+		body = chargedShip
 	}
+	// The two exhaust colors flicker at different rates behind the hull.
 	for _, side := range []int{-1, 1} {
 		u := x + side*10
 		p.box(u-2, y+6, 5, 6+t/3%4, 0x3b8aff)
 		p.box(u-1, y+6, 3, 4+t/4%4, aqua)
-		p.box(u-2, y-6, 5, 15, ink)
-		p.box(u-1, y-5, 3, 12, body)
-		p.box(u-1, y-6, 3, 3, ice)
-		p.box(u+side*4-1, y+2, 3, 6, body)
-		p.box(x+side*5-2, y-9, 4, 4, aqua)
 	}
-	p.box(x-6, y-7, 13, 13, 0x38c8dd)
-	p.box(x-5, y-6, 5, 5, ice)
-	p.box(x+1, y-6, 5, 5, ice)
-	p.box(x-3, y-5, 2, 3, ink)
-	p.box(x+2, y-5, 2, 3, ink)
-	p.box(x-2, y-1, 5, 2, gold)
-	p.box(x-1, y-1, 3, 1, ink)
-	p.box(x-12, y+3, 25, 5, 0x5175ae)
-	p.box(x-12, y+2, 25, 3, ice)
-	p.box(x-6, y+4, 13, 5, body)
-	p.box(x-4, y+6, 9, 2, ink)
-	p.box(x-2, y+6, 5, 1, gold)
+	p.DrawSprite((x-15)*scale, (y-9)*scale, body, scale)
+}
+
+var (
+	fullHeart  = heartSprite(coral)
+	emptyHeart = heartSprite(0x38294e)
+)
+
+func heartSprite(fill color) *graphics.Sprite {
+	return mustSprite([]string{
+		" HH HH ",
+		"HHHHHHH",
+		"HHHHHHH",
+		" HHHHH ",
+		"  HHH  ",
+		"   H   ",
+	}, map[rune]color{'H': fill})
+}
+
+var (
+	normalLaser  = laserSprite(gold)
+	chargedLaser = laserSprite(aqua)
+	enemyShot    = mustSprite([]string{
+		"#######",
+		"#RRRRR#",
+		"#RCCCR#",
+		"#RCCCR#",
+		"#RCWCR#",
+		"#RCWCR#",
+		"#RCWCR#",
+		"#YYYYY#",
+		"#RCWCR#",
+		"##CWC##",
+		"##CCC##",
+		"#######",
+	}, map[rune]color{'#': ink, 'R': 0xc2204b, 'C': coral, 'W': ice, 'Y': gold})
+)
+
+func laserSprite(beam color) *graphics.Sprite {
+	return mustSprite([]string{
+		"  W  ",
+		"##W##",
+		"#LWL#",
+		"#LWL#",
+		"#LWL#",
+		"#LWL#",
+		"#LWL#",
+		"#LLL#",
+		"#LLL#",
+		"#LLL#",
+		"#####",
+	}, map[rune]color{'#': ink, 'L': beam, 'W': ice})
 }

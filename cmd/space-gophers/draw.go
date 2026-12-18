@@ -77,21 +77,15 @@ func (p pen) battle(g *game) {
 		p.Circle(g.pulseX*scale, shipY*scale, r+4, aqua)
 	}
 	for _, s := range g.shots {
-		if s.dy < 0 {
-			c := gold
-			if s.charged {
-				c = aqua
-			}
-			p.box(s.x-2, s.y+1, 5, 10, ink)
-			p.box(s.x-1, s.y+2, 3, 8, c)
-			p.box(s.x, s.y, 1, 7, ice)
-		} else {
-			p.box(s.x-3, s.y-10, 7, 12, ink)
-			p.box(s.x-2, s.y-9, 5, 8, 0xc2204b)
-			p.box(s.x-1, s.y-8, 3, 9, coral)
-			p.box(s.x, s.y-6, 1, 6, ice)
-			p.box(s.x-2, s.y-3, 5, 1, gold)
+		if s.dy >= 0 {
+			p.DrawSprite((s.x-3)*scale, (s.y-10)*scale, enemyShot, scale)
+			continue
 		}
+		beam := normalLaser
+		if s.charged {
+			beam = chargedLaser
+		}
+		p.DrawSprite((s.x-2)*scale, s.y*scale, beam, scale)
 	}
 	if g.lives > 0 && (g.immune/5)%2 == 0 {
 		p.ship(g.x, shipY, g.tick, g.power > 0)
@@ -125,18 +119,11 @@ func (p pen) hud(g *game) {
 	p.text(312, 10, 3, digits(g.wave, 2), ice)
 	p.text(387, 12, 2, "LIVES", lilac)
 	for i := range 3 {
-		c := color(0x38294e)
+		heart := emptyHeart
 		if i < g.lives {
-			c = coral
+			heart = fullHeart
 		}
-		x := 412 + 20*i
-		for j, bits := range [...]byte{0x36, 0x7f, 0x7f, 0x3e, 0x1c, 8} {
-			for k := range 7 {
-				if bits&(1<<k) != 0 {
-					p.box(x+k*2, 10+j*2, 2, 2, c)
-				}
-			}
-		}
+		p.DrawSprite((412+20*i)*scale, 10*scale, heart, 2*scale)
 	}
 	p.box(0, 328, width, 32, ink)
 	p.box(0, 328, width, 1, 0x6f538a)
