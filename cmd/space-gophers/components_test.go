@@ -71,3 +71,31 @@ func BenchmarkShelters(b *testing.B) {
 	}
 	b.Run("Damaged", draw)
 }
+
+// Use the first wave's ringed planet, without the rest of the sky.
+func BenchmarkPlanet(b *testing.B) {
+	p := testScreen(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		p.planet(418, 218, 26, landscapes[0])
+	}
+}
+
+func BenchmarkTitleLettering(b *testing.B) {
+	p := testScreen(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		p.titleLettering()
+	}
+}
+
+// Advance the eyes and antenna while keeping the pilot at a fixed position.
+func BenchmarkPilot(b *testing.B) {
+	p := testScreen(b)
+	tick := 0
+	b.ReportAllocs()
+	for b.Loop() {
+		p.pilot(240, 68, tick)
+		tick++
+	}
+}

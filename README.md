@@ -34,6 +34,6 @@ The entire scene is drawn in Go, including the pilot, lettering, animated bugs, 
 | `make test` | Run gameplay and rendering tests |
 | `make verify-pixels` | Recheck the 2,074-frame replay and 11 reference scenes without the test cache |
 | `make bench` | Measure frame time and allocations offscreen |
-| `make bench-components` | Measure the ship, hearts, projectiles, text, HUD and shelters separately |
+| `make bench-components` | Measure the ship, hearts, projectiles, text, HUD, shelters, planet, title lettering and pilot separately |
 | `make compare-graphics GRAPHICS=../turbo-golang/graphics` | [Compare the pinned library with a local checkout or release](docs/development.md#checking-a-turbo-graphics-upgrade) |
 | `make clean` | Remove the compiled game from `bin/` |

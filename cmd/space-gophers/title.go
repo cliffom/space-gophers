@@ -52,6 +52,11 @@ func (p pen) word(s string, y, w, h int, light, base, shade, depth color) {
 	}
 }
 
+func (p pen) titleLettering() {
+	p.word("SPACE", 107, 7, 5, ice, 0xc6ffff, 0x52dcf5, 0x2468ba)
+	p.word("GOPHERS", 160, 7, 5, 0xffffc6, 0xffde57, 0xff9635, 0xcd394d)
+}
+
 func (p pen) titleScreen(g *game) {
 	t := g.tick
 	p.sky(t, 0)
@@ -64,8 +69,7 @@ func (p pen) titleScreen(g *game) {
 		}
 	}
 	p.pilot(240, 68+int(2*math.Sin(float64(t)/27)), t)
-	p.word("SPACE", 107, 7, 5, ice, 0xc6ffff, 0x52dcf5, 0x2468ba)
-	p.word("GOPHERS", 160, 7, 5, 0xffffc6, 0xffde57, 0xff9635, 0xcd394d)
+	p.titleLettering()
 	p.star(114, 108, 5, ice)
 	p.star(417, 159, 4, gold)
 	p.star(62, 202, 3, ice)

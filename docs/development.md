@@ -67,8 +67,27 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkHUD` | The full in-game display, including score formatting, with 12,345 points |
 | `BenchmarkShelters/Intact` | Four intact shelters |
 | `BenchmarkShelters/Damaged` | Four shelters with three impacts each |
+| `BenchmarkPlanet` | The first wave's radius-26 planet and both passes of its ring, without the surrounding sky |
+| `BenchmarkTitleLettering` | Both words, SPACE and GOPHERS, including all four shading passes |
+| `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |
 
 The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Sprite preparation, pixel reads and hashing stay outside the timed loops.
+
+### Baseline for procedural sprites
+
+These workloads match the examples in [Turbo Go #251](https://github.com/cliffom/turbo-go/issues/251). Each iteration redraws the artwork with primitives. To compare a future `Canvas.Sprite()` conversion, run the same command on both game revisions with the same graphics version and prepare snapshots outside the timed loops.
+
+```sh
+go test -run '^$' -bench '^Benchmark(Planet|TitleLettering|Pilot)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+```
+
+Median times on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.2.1. All three workloads measured zero bytes and zero allocations per draw.
+
+| Component | Direct drawing |
+| --- | ---: |
+| Ringed planet | 41.12 µs |
+| Both title words | 569.72 µs |
+| Pilot | 133.29 µs |
 
 ### Pixel references
 
