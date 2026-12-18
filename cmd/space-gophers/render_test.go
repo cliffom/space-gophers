@@ -143,9 +143,7 @@ func TestMountainCache(t *testing.T) {
 		{46, 1, false},
 		{0, 1, true}, // Restart the clock.
 	} {
-		before := p.ridges.sprite
-		p.mountains(landscapes[tc.palette], tc.tick)
-		if changed := p.ridges.sprite != before; changed != tc.refresh {
+		if changed := p.ridges.update(landscapes[tc.palette], tc.tick); changed != tc.refresh {
 			t.Fatalf("tick %d palette %d: refreshed = %t, want %t", tc.tick, tc.palette, changed, tc.refresh)
 		}
 	}
@@ -153,18 +151,32 @@ func TestMountainCache(t *testing.T) {
 
 func TestMountainScrollCycle(t *testing.T) {
 	p := testScreen(t)
-	p.mountains(landscapes[0], 0)
+	p.ridges.update(landscapes[0], 0)
 	refreshes := 0
 	for tick := 1; tick <= mountainCycleTicks; tick++ {
-		previous := p.ridges.sprite
-		p.mountains(landscapes[0], tick)
-		if p.ridges.sprite != previous {
+		if p.ridges.update(landscapes[0], tick) {
 			refreshes++
 		}
 	}
 	// The rear moves 19 times and the front 45, sharing the last refresh.
 	if refreshes != 63 {
 		t.Fatalf("got %d mountain refreshes in %d ticks, want 63", refreshes, mountainCycleTicks)
+	}
+}
+
+func TestMountainScrollAllocations(t *testing.T) {
+	p := testScreen(t)
+	p.mountains(landscapes[0], 0)
+	// Keep scrolling after AllocsPerRun's warmup to avoid a rewind refresh.
+	tick := 0
+	allocs := testing.AllocsPerRun(1, func() {
+		for range mountainCycleTicks {
+			tick++
+			p.mountains(landscapes[0], tick)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("got %g allocations in %d mountain ticks, want zero", allocs, mountainCycleTicks)
 	}
 }
 

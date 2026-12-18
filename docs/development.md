@@ -45,7 +45,7 @@ Each 3×3 shelter brick uses one of twelve [sprites](../cmd/space-gophers/sprite
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version such as `v0.2.1` or the directory containing the candidate graphics module to `make compare-graphics`. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. The current renderer requires `DrawCanvas()`, introduced in v0.4.0. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-go/graphics)" ROUNDS=1
@@ -70,14 +70,14 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkPlanet` | The first wave’s radius-26 planet with its ring, without the surrounding sky |
 | `BenchmarkTitleLettering` | The two shaded title words, SPACE and GOPHERS |
 | `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |
-| `BenchmarkMountains/Scrolling` | Advance one tick and draw both ridges, including periodic snapshot refreshes |
+| `BenchmarkMountains/Scrolling` | Advance one tick and draw both ridges, including periodic cache refreshes |
 | `BenchmarkMountains/Still` | Redraw an unchanged view from a warm cache |
 | `BenchmarkMountains/Refresh` | Advance 19 ticks to force a refresh, then draw the new view |
 | `BenchmarkMountains/FullCycle` | Draw ticks 1 through 855 as one operation, including all 63 refreshes |
 | `BenchmarkMoon/Gameplay` and `BenchmarkMoon/Title` | One moon at the corresponding screen resolution |
 | `BenchmarkSaucer` | One fully visible saucer, advancing its running lights by one tick |
 
-The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Startup work, pixel reads and hashing stay outside the timed loops. The mountain benchmarks time any snapshot refresh required during play.
+The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Startup work, pixel reads and hashing stay outside the timed loops.
 
 ### Procedural sprites
 
@@ -110,9 +110,9 @@ The earlier v0.2.1 baseline measured 41.12 µs for the planet, 569.72 µs for bo
 
 ### Scrolling mountains
 
-Each screen reuses a transparent 480×74 canvas and holds only its latest mountain snapshot. The two ridges move every 45 and 19 ticks. A change to either offset or to the palette triggers a redraw of both ridges and a new snapshot. A rectangle fills the solid area below the ridges.
+Each screen reuses one transparent 480×74 canvas. The two ridges move every 45 and 19 ticks. A change to either offset or to the palette triggers a redraw of both ridges. Every frame, `DrawCanvas()` places the current ridges over the sky at 2× scale. A rectangle fills the solid area below them.
 
-The two scroll periods align every 855 ticks. With a fixed palette and a warm cache, 63 of those ticks refresh the snapshot. Go reports whole allocations per operation, so `Scrolling` can report zero allocations alongside nonzero bytes. Use `Refresh` to see the cost of a single redraw and capture.
+The two scroll periods align every 855 ticks. With a fixed palette and a warm cache, 63 of those ticks redraw the ridges. The [mountain tests](../cmd/space-gophers/render_test.go) check that count and require zero allocations across a full cycle. Measuring one tick at a time can hide occasional allocations because Go reports whole allocations per operation.
 
 For [Turbo Go #254](https://github.com/cliffom/turbo-go/issues/254), use `FullCycle` to measure all refreshes together. Each iteration draws tick 0 outside the timer to warm the cache and exclude the rewind from the previous cycle. The timed sequence uses the first wave's palette throughout.
 
@@ -120,7 +120,15 @@ For [Turbo Go #254](https://github.com/cliffom/turbo-go/issues/254), use `FullCy
 go test -run '^$' -bench '^BenchmarkMountains$/^FullCycle$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
 ```
 
-The `Canvas.Sprite()` baseline on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.3.0 measured **36.19 ms, 9,292,768 B and 126 allocations per cycle** (medians of six samples). That averages 42.33 µs and 0.147 allocations per tick. Compare the full-cycle allocation count when evaluating `DrawCanvas()`.
+The following medians come from six rounds on an Apple M4 Max with Go 1.27.5, running the three builds in all six possible orders. The first two builds use the mountain renderer at `a4fb2f8` to isolate the library upgrade.
+
+| Turbo Graphics | Mountain renderer | Time per cycle | Bytes allocated per cycle | Allocations per cycle |
+| --- | --- | ---: | ---: | ---: |
+| v0.3.0 | `Canvas.Sprite()` | 36.26 ms | 9.29 MB | 126 |
+| v0.4.0 | `Canvas.Sprite()` | 32.00 ms | 9.29 MB | 126 |
+| v0.4.0 | `DrawCanvas()` | 32.03 ms | 0 B | 0 |
+
+The library upgrade accounted for the improvement in cycle time. On v0.4.0, drawing the canvas directly eliminated two allocations per refresh and kept full-cycle time within the variation between runs.
 
 ### Pixel references
 

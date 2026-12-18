@@ -157,25 +157,31 @@ const (
 	frontTicks     = 19
 )
 
-// Copies of a pen share its scratch canvas and most recent snapshot.
+// Copies of a pen share one transparent canvas for both ridges.
 type mountainCache struct {
 	art         artwork
-	sprite      *graphics.Sprite
 	palette     landscape
 	rear, front int
+	ready       bool
+}
+
+// update reports whether the ridges needed redrawing.
+func (m *mountainCache) update(l landscape, t int) bool {
+	rear, front := t/rearTicks, t/frontTicks
+	if m.ready && m.rear == rear && m.front == front && m.palette == l {
+		return false
+	}
+	m.art.ClearTransparent()
+	m.art.ridge(rear, 311, l.rock, l.edge)
+	m.art.ridge(front+101, 329, ink, l.rock)
+	m.rear, m.front, m.palette = rear, front, l
+	m.ready = true
+	return true
 }
 
 func (p pen) mountains(l landscape, t int) {
-	m := p.ridges
-	rear, front := t/rearTicks, t/frontTicks
-	if m.sprite == nil || m.rear != rear || m.front != front || m.palette != l {
-		m.art.ClearTransparent()
-		m.art.ridge(rear, 311, l.rock, l.edge)
-		m.art.ridge(front+101, 329, ink, l.rock)
-		m.sprite = m.art.Sprite()
-		m.rear, m.front, m.palette = rear, front, l
-	}
-	p.DrawSprite(0, mountainTop*scale, m.sprite, scale)
+	p.ridges.update(l, t)
+	p.DrawCanvas(0, mountainTop*scale, p.ridges.art.Canvas, scale)
 	p.box(0, mountainBottom, width, height-mountainBottom, ink)
 }
 
