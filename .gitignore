@@ -1,0 +1,24 @@
+# Go binaries built from the root or command directory
+/bin/
+/space-gophers
+/space-gophers.exe
+/cmd/space-gophers/space-gophers
+/cmd/space-gophers/space-gophers.exe
+
+# Tests, coverage and profiling
+/benchmark-results/
+*.test
+*.test.exe
+*.prof
+*.pprof
+/coverage.out
+/coverage.html
+/coverage/
+
+# Local Go workspaces and debugging
+/go.work
+/go.work.sum
+__debug_bin*
+
+# macOS
+.DS_Store

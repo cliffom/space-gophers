@@ -1,0 +1,84 @@
+package main
+
+import "github.com/cliffom/turbo-go/graphics"
+
+type color = graphics.Color
+type pen struct{ *graphics.Canvas }
+
+const (
+	scale       = 2
+	ink   color = 0x090b24
+	ice   color = 0xeaffff
+	aqua  color = 0x55f6ed
+	gold  color = 0xffce42
+	coral color = 0xff6570
+	lilac color = 0xaaa8e9
+)
+
+func (p pen) box(x, y, w, h int, c color) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+	if w*h <= 4 {
+		for j := range h * scale {
+			for i := range w * scale {
+				p.Pixel(x*scale+i, y*scale+j, c)
+			}
+		}
+		return
+	}
+	p.FillRectangle(x*scale, y*scale, (x+w)*scale-1, (y+h)*scale-1, c)
+}
+
+func (p pen) dot(x, y int, c color) { p.box(x, y, 1, 1, c) }
+
+func (p pen) star(x, y, r int, c color) {
+	p.box(x-r, y, r*2+1, 1, c)
+	p.box(x, y-r, 1, r*2+1, c)
+	if r > 3 {
+		p.box(x-1, y-1, 3, 3, c)
+	}
+	p.dot(x, y, ice)
+}
+
+// Seven rows of five bits, with a one-column gap between glyphs.
+var letters = [128][7]byte{
+	'A': {14, 17, 17, 31, 17, 17, 17}, 'B': {30, 17, 17, 30, 17, 17, 30},
+	'C': {15, 16, 16, 16, 16, 16, 15}, 'D': {30, 17, 17, 17, 17, 17, 30},
+	'E': {31, 16, 16, 30, 16, 16, 31}, 'F': {31, 16, 16, 30, 16, 16, 16},
+	'G': {15, 16, 16, 23, 17, 17, 15}, 'H': {17, 17, 17, 31, 17, 17, 17},
+	'I': {31, 4, 4, 4, 4, 4, 31}, 'J': {7, 2, 2, 2, 2, 18, 12},
+	'K': {17, 18, 20, 24, 20, 18, 17}, 'L': {16, 16, 16, 16, 16, 16, 31},
+	'M': {17, 27, 21, 21, 17, 17, 17}, 'N': {17, 25, 25, 21, 19, 19, 17},
+	'O': {14, 17, 17, 17, 17, 17, 14}, 'P': {30, 17, 17, 30, 16, 16, 16},
+	'Q': {14, 17, 17, 17, 21, 18, 13}, 'R': {30, 17, 17, 30, 20, 18, 17},
+	'S': {15, 16, 16, 14, 1, 1, 30}, 'T': {31, 4, 4, 4, 4, 4, 4},
+	'U': {17, 17, 17, 17, 17, 17, 14}, 'V': {17, 17, 17, 17, 17, 10, 4},
+	'W': {17, 17, 17, 21, 21, 27, 17}, 'X': {17, 17, 10, 4, 10, 17, 17},
+	'Y': {17, 17, 10, 4, 4, 4, 4}, 'Z': {31, 1, 2, 4, 8, 16, 31},
+	'0': {14, 17, 19, 21, 25, 17, 14}, '1': {4, 12, 4, 4, 4, 4, 14},
+	'2': {30, 1, 1, 14, 16, 16, 31}, '3': {30, 1, 1, 14, 1, 1, 30},
+	'4': {2, 6, 10, 18, 31, 2, 2}, '5': {31, 16, 16, 30, 1, 1, 30},
+	'6': {14, 16, 16, 30, 17, 17, 14}, '7': {31, 1, 2, 4, 8, 8, 8},
+	'8': {14, 17, 17, 14, 17, 17, 14}, '9': {14, 17, 17, 15, 1, 1, 14},
+	'+': {0, 4, 4, 31, 4, 4, 0}, '-': {0, 0, 0, 31, 0, 0, 0},
+	'/': {1, 1, 2, 4, 8, 16, 16}, '.': {0, 0, 0, 0, 0, 6, 6},
+	'<': {2, 4, 8, 16, 8, 4, 2}, '>': {8, 4, 2, 1, 2, 4, 8},
+	'!': {4, 4, 4, 4, 4, 0, 4},
+}
+
+// Text size is in physical pixels, allowing half steps on the logical grid.
+func (p pen) text(cx, y, size int, s string, c color) {
+	x := cx*scale - (len(s)*6-1)*size/2
+	for i := range len(s) {
+		for row, bits := range letters[s[i]] {
+			for col := range 5 {
+				if bits&(16>>col) != 0 {
+					left, top := x+col*size, y*scale+row*size
+					p.FillRectangle(left, top, left+size-1, top+size-1, c)
+				}
+			}
+		}
+		x += 6 * size
+	}
+}

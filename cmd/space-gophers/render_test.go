@@ -1,0 +1,148 @@
+package main
+
+import (
+	"crypto/sha256"
+	"flag"
+	"fmt"
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/cliffom/turbo-go/graphics"
+)
+
+var updateHashes = flag.Bool("update-render-hashes", false, "replace the reference hashes after reviewing the captured frames")
+var capture = flag.String("capture", "", "write example gameplay frames to this directory")
+
+func testScreen(t testing.TB) pen {
+	t.Helper()
+	screen, err := graphics.New(width*scale, height*scale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pen{screen}
+}
+
+func pixelsOf(p pen) *image.RGBA {
+	im := image.NewRGBA(image.Rect(0, 0, width*scale, height*scale))
+	for y := range im.Rect.Dy() {
+		for x := range im.Rect.Dx() {
+			c := p.GetPixel(x, y)
+			i := im.PixOffset(x, y)
+			im.Pix[i], im.Pix[i+1], im.Pix[i+2], im.Pix[i+3] = byte(c>>16), byte(c>>8), byte(c), 255
+		}
+	}
+	return im
+}
+
+func save(t *testing.T, name string, im *image.RGBA) {
+	t.Helper()
+	f, err := os.Create(filepath.Join(*capture, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, im); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRenderHashes(t *testing.T) {
+	p := testScreen(t)
+	var g game
+	var hashes strings.Builder
+	record := func(name string) {
+		im := pixelsOf(p)
+		if *capture != "" {
+			save(t, name, im)
+		}
+		fmt.Fprintf(&hashes, "%s %x\n", name, sha256.Sum256(im.Pix))
+	}
+	check := func(name string) {
+		g.draw(p)
+		record(name)
+	}
+	check("title")
+	g.update(controls{help: true})
+	check("help")
+	g.update(controls{help: true})
+	g.update(controls{start: true})
+	check("wave")
+	g.update(controls{pause: true, mute: true})
+	check("paused")
+	g.update(controls{pause: true, mute: true})
+	for i := range 2100 {
+		g.update(demo(&g))
+		switch i {
+		case 320:
+			check("twin-fire")
+		case 650:
+			check("saucer")
+		case 1800:
+			check("wave-clear")
+		case 2000:
+			check("second-wave")
+		}
+		if *capture != "" && i < 720 && i%3 == 0 {
+			g.draw(p)
+			save(t, fmt.Sprintf("play%03d", i/3), pixelsOf(p))
+		}
+	}
+	g.end()
+	check("game-over")
+	// Exercise both poses on all four edges, outside normal fleet bounds.
+	for step := range 2 {
+		p.sky(0, 1)
+		for kind := range rows {
+			x, y := 60+kind*90, 75+kind*40
+			p.bug(1, y, kind, step)
+			p.bug(width-1, y, kind, step)
+			p.bug(x, 1, kind, step)
+			p.bug(x, height-1, kind, step)
+			p.bug(x, y, kind, step)
+		}
+		record(fmt.Sprintf("bug-pose-%d", step))
+	}
+	const path = "testdata/render_hashes.txt"
+	if *updateHashes {
+		if err := os.WriteFile(path, []byte(hashes.String()), 0644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hashes.String() != string(want) {
+		t.Errorf("unexpected Turbo Graphics output, compare with %s\n%s", path, hashes.String())
+	}
+}
+
+// BenchmarkSwarm isolates both poses of the full formation from simulation
+// and scenery. Each iteration draws all 36 bugs, including their appendages.
+func BenchmarkSwarm(b *testing.B) {
+	p := testScreen(b)
+	p.sky(0, 1)
+	f := formation{x: 84, y: 80}
+	b.ReportAllocs()
+	for b.Loop() {
+		for row := range rows {
+			for col := range cols {
+				x, y := f.position(row, col)
+				p.bug(x, y, row, f.steps)
+			}
+		}
+		f.steps++
+	}
+}
+
+func BenchmarkMakeBugSprites(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		makeBugSprites()
+	}
+}

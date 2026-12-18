@@ -1,0 +1,36 @@
+# Space Gophers
+
+Fly a gopher through a bug invasion in this fixed-screen arcade shooter written in Go. Like [Gotris](https://github.com/cliffom/gotris), it doubles as a playable demo of [Turbo Graphics](https://github.com/cliffom/turbo-go#first-drawing).
+
+[![Space Gophers title screen with a gopher pilot above a mountain range](docs/images/space-gophers.png)](docs/gameplay.md)
+
+## Play
+
+With Go 1.27.5 or newer, run this from the project root.
+
+```sh
+go run ./cmd/space-gophers
+```
+
+Press **Enter** to launch. Move with **A/D** or the **arrow keys** and hold **Space** to fire. After eight hits, press **Shift** to wipe out incoming shots and fire twin beams through your cover. Press **H** for help.
+
+For a hands-free tour, run `go run ./cmd/space-gophers -demo`. The pilot plays through the first wave in about 32 seconds and the window closes automatically.
+
+![The pilot breaks through the formation, activates twin fire and dodges shots as a saucer crosses the sky](docs/images/gameplay.gif)
+
+## What Turbo Graphics draws
+
+The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. The [bug renderer](cmd/space-gophers/sprites.go) uses Turbo Graphics v0.2.0 to turn text artwork into reusable sprites. Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
+
+[Controls, rules and scoring](docs/gameplay.md) · [Rendering, regression tests and benchmarks](docs/development.md)
+
+## Make commands
+
+| Command | Action |
+| --- | --- |
+| `make` | Build the game in `bin/` |
+| `make run` | Play from source |
+| `make demo` | Watch the first wave with sound |
+| `make test` | Run gameplay and rendering tests |
+| `make bench` | Measure frame time and allocations offscreen |
+| `make clean` | Remove the compiled game from `bin/` |
