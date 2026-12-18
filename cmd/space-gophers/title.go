@@ -76,7 +76,7 @@ func (p pen) titleScreen(g *game) {
 	}
 	c := gold
 	if t%100 >= 65 {
-		c = 0xffeb9c
+		c = flashGold
 	}
 	p.text(240, 239, 4, "PRESS ENTER", ink)
 	p.text(240, 237, 4, "PRESS ENTER", c)

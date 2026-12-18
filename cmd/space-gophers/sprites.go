@@ -220,3 +220,29 @@ func laserSprite(beam color) *graphics.Sprite {
 		"#####",
 	}, map[rune]color{'#': ink, 'L': beam, 'W': ice})
 }
+
+// Each depth has a plain and a striped brick. Damage can expose the top
+// of either one, even deep inside a shelter.
+type brickPair struct{ plain, striped *graphics.Sprite }
+type brickSet struct{ normal, exposed brickPair }
+
+func makeBricks(base color) brickSet {
+	pair := func(top color) brickPair {
+		palette := map[rune]color{'T': top, 'B': base, '-': 0x2475a4}
+		return brickPair{
+			plain:   mustSprite([]string{"TTT", "TTT", "BBB"}, palette),
+			striped: mustSprite([]string{"TTT", "TTT", "---"}, palette),
+		}
+	}
+	return brickSet{normal: pair(base), exposed: pair(0xb7fff5)}
+}
+
+var (
+	upperBricks  = makeBricks(0x46d7da)
+	middleBricks = makeBricks(0x2795bb)
+	lowerBricks  = makeBricks(0x2266a0)
+	brickRows    = [coverRows]brickSet{
+		upperBricks, upperBricks, upperBricks, upperBricks,
+		middleBricks, middleBricks, lowerBricks, lowerBricks,
+	}
+)

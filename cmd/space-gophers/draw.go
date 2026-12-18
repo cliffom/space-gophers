@@ -47,30 +47,7 @@ func (p pen) battle(g *game) {
 	if g.bonusDX != 0 {
 		p.saucer(g.bonusX, bonusY, g.tick)
 	}
-	for i, b := range g.covers {
-		for j, bits := range b {
-			for k := range coverCols {
-				if bits&(1<<k) == 0 {
-					continue
-				}
-				x, y := coverLeft(i)+k*brick, coverY+j*brick
-				c := color(0x2795bb)
-				if j < 4 {
-					c = 0x46d7da
-				}
-				if j > 5 {
-					c = 0x2266a0
-				}
-				p.box(x, y, brick, brick, c)
-				if j == 0 || b[j-1]&(1<<k) == 0 {
-					p.box(x, y, brick, 2, 0xb7fff5)
-				}
-				if (j+k)%3 == 0 {
-					p.box(x, y+2, brick, 1, 0x2475a4)
-				}
-			}
-		}
-	}
+	p.shelters(g.covers[:])
 	if g.power > pulseTime-32 {
 		r := (pulseTime - g.power) * scale * 16
 		p.Circle(g.pulseX*scale, shipY*scale, r, ice)
@@ -94,6 +71,29 @@ func (p pen) battle(g *game) {
 		}
 		if b.points != 0 && b.age > 3 {
 			p.text(b.x, b.y-b.age/2, 2, strconv.Itoa(b.points), ice)
+		}
+	}
+}
+
+func (p pen) shelters(covers []shelter) {
+	for i, b := range covers {
+		for row, bits := range b {
+			bricks := brickRows[row]
+			for col := range coverCols {
+				if bits&(1<<col) == 0 {
+					continue
+				}
+				pair := bricks.normal
+				if row == 0 || b[row-1]&(1<<col) == 0 {
+					pair = bricks.exposed
+				}
+				tile := pair.plain
+				if (row+col)%3 == 0 {
+					tile = pair.striped
+				}
+				x, y := coverLeft(i)+col*brick, coverY+row*brick
+				p.DrawSprite(x*scale, y*scale, tile, scale)
+			}
 		}
 	}
 }

@@ -35,9 +35,15 @@ Each bug uses two sprites. `NewSprite` resolves the colors for the body and feet
 
 Both swarm renderers allocated zero bytes per iteration. All nine game frames and two extra frames covering both poses at each canvas edge matched pixel for pixel.
 
+### Drawing text and shelters
+
+At startup, [pen.go](../cmd/space-gophers/pen.go) turns each 5×7 bitmap into a sprite for each text color. All sizes reuse those sprites. A space advances the cursor by the same six columns as a visible character. When adding a text color, include it in `makeFonts`.
+
+Each 3×3 shelter brick uses one of twelve [sprites](../cmd/space-gophers/sprites.go). The row selects one of three base colors, the cell above determines whether the top is highlighted, and every third diagonal has a stripe. The renderer reads the current shelter bits on each draw, so damage exposes new highlights immediately.
+
 ### Checking a Turbo Graphics upgrade
 
-Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the three drawing benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
+Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
 To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version such as `v0.2.1` or the directory containing the candidate graphics module to `make compare-graphics`. These commands run a same-version control using the current pin and compare a local development checkout.
 
@@ -57,6 +63,10 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkShip` | One ship and its exhaust, alternating normal and charged palettes every 48 ticks |
 | `BenchmarkHearts` | Three life icons, two full and one empty |
 | `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
+| `BenchmarkText` | The SCORE label at 2× and six preformatted digits at 3× |
+| `BenchmarkHUD` | The full in-game display, including score formatting, with 12,345 points |
+| `BenchmarkShelters/Intact` | Four intact shelters |
+| `BenchmarkShelters/Damaged` | Four shelters with three impacts each |
 
 The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Sprite preparation, pixel reads and hashing stay outside the timed loops.
 

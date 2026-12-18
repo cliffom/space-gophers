@@ -33,3 +33,41 @@ func BenchmarkShots(b *testing.B) {
 		p.shots(shots)
 	}
 }
+
+// Use preformatted digits to isolate the two text sizes in the score display.
+func BenchmarkText(b *testing.B) {
+	p := testScreen(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		p.text(29, 12, 2, "SCORE", aqua)
+		p.text(79, 10, 3, "012345", ice)
+	}
+}
+
+func BenchmarkHUD(b *testing.B) {
+	p := testScreen(b)
+	g := startGame()
+	g.score = 12345
+	b.ReportAllocs()
+	for b.Loop() {
+		p.hud(&g)
+	}
+}
+
+func BenchmarkShelters(b *testing.B) {
+	p := testScreen(b)
+	g := startGame()
+	draw := func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			p.shelters(g.covers[:])
+		}
+	}
+	b.Run("Intact", draw)
+	for i := range g.covers {
+		g.covers[i].damage(4*brick, 0)
+		g.covers[i].damage(8*brick, 3*brick)
+		g.covers[i].damage(12*brick, 6*brick)
+	}
+	b.Run("Damaged", draw)
+}

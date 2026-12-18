@@ -6,13 +6,14 @@ type color = graphics.Color
 type pen struct{ *graphics.Canvas }
 
 const (
-	scale       = 2
-	ink   color = 0x090b24
-	ice   color = 0xeaffff
-	aqua  color = 0x55f6ed
-	gold  color = 0xffce42
-	coral color = 0xff6570
-	lilac color = 0xaaa8e9
+	scale           = 2
+	ink       color = 0x090b24
+	ice       color = 0xeaffff
+	aqua      color = 0x55f6ed
+	gold      color = 0xffce42
+	coral     color = 0xff6570
+	lilac     color = 0xaaa8e9
+	flashGold color = 0xffeb9c
 )
 
 func (p pen) box(x, y, w, h int, c color) {
@@ -67,18 +68,44 @@ var letters = [128][7]byte{
 	'!': {4, 4, 4, 4, 4, 0, 4},
 }
 
-// Text size is in physical pixels, allowing half steps on the logical grid.
-func (p pen) text(cx, y, size int, s string, c color) {
-	x := cx*scale - (len(s)*6-1)*size/2
-	for i := range len(s) {
-		for row, bits := range letters[s[i]] {
-			for col := range 5 {
+type bitmapFont [len(letters)]*graphics.Sprite
+
+var fonts = makeFonts()
+
+// Expand each 5×7 mask once. All text sizes share the same colored glyphs.
+func makeFonts() map[color]*bitmapFont {
+	fonts := make(map[color]*bitmapFont)
+	for _, c := range []color{ink, ice, aqua, gold, coral, lilac, flashGold} {
+		fonts[c] = new(bitmapFont)
+	}
+	for ch, mask := range letters {
+		if mask == [7]byte{} {
+			continue
+		}
+		var art [7]string
+		for row, bits := range mask {
+			line := []byte("     ")
+			for col := range line {
 				if bits&(16>>col) != 0 {
-					left, top := x+col*size, y*scale+row*size
-					p.FillRectangle(left, top, left+size-1, top+size-1, c)
+					line[col] = '#'
 				}
 			}
+			art[row] = string(line)
 		}
+		for c, font := range fonts {
+			font[ch] = mustSprite(art[:], map[rune]color{'#': c})
+		}
+	}
+	return fonts
+}
+
+// Text size is in physical pixels, allowing half steps on the logical grid.
+func (p pen) text(cx, y, size int, s string, c color) {
+	font := fonts[c]
+	x := cx*scale - (len(s)*6-1)*size/2
+	for i := range len(s) {
+		// Spaces have a nil sprite and still advance the cursor.
+		p.DrawSprite(x, y*scale, font[s[i]], size)
 		x += 6 * size
 	}
 }

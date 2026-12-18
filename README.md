@@ -20,7 +20,7 @@ For a hands-free tour, run `go run ./cmd/space-gophers -demo`. The pilot plays t
 
 ## What Turbo Graphics draws
 
-The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. The [sprite renderer](cmd/space-gophers/sprites.go) uses Turbo Graphics to turn text artwork into reusable bugs, ships, hearts and projectiles. Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
+The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. The [sprite renderer](cmd/space-gophers/sprites.go) uses Turbo Graphics to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses a sprite for each colored glyph. Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
 
 [Controls, rules and scoring](docs/gameplay.md) · [Rendering, regression tests and benchmarks](docs/development.md)
 
@@ -34,6 +34,6 @@ The entire scene is drawn in Go, including the pilot, lettering, animated bugs, 
 | `make test` | Run gameplay and rendering tests |
 | `make verify-pixels` | Recheck the 2,074-frame replay and 11 reference scenes without the test cache |
 | `make bench` | Measure frame time and allocations offscreen |
-| `make bench-components` | Measure the ship, hearts and projectiles separately |
+| `make bench-components` | Measure the ship, hearts, projectiles, text, HUD and shelters separately |
 | `make compare-graphics GRAPHICS=../turbo-golang/graphics` | [Compare the pinned library with a local checkout or release](docs/development.md#checking-a-turbo-graphics-upgrade) |
 | `make clean` | Remove the compiled game from `bin/` |
