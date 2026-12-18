@@ -77,7 +77,7 @@ func BenchmarkPlanet(b *testing.B) {
 	p := testScreen(b)
 	b.ReportAllocs()
 	for b.Loop() {
-		p.planet(418, 218, 26, landscapes[0])
+		p.centeredSprite(418, 218, wavePlanets[0])
 	}
 }
 

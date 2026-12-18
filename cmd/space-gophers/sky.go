@@ -1,6 +1,10 @@
 package main
 
-import "math"
+import (
+	"math"
+
+	"github.com/cliffom/turbo-go/graphics"
+)
 
 type landscape struct {
 	sky, haze, horizon, sun, shade, rim, rock, edge color
@@ -21,7 +25,8 @@ func blend(a, b color, n, d int) color {
 }
 
 func (p pen) sky(t, wave int) {
-	l := landscapes[max(0, wave-1)%len(landscapes)]
+	index := max(0, wave-1) % len(landscapes)
+	l := landscapes[index]
 	for y := 0; y < height; y += 4 {
 		c := blend(l.sky, l.haze, min(y, 230), 230)
 		if y > 230 {
@@ -59,10 +64,10 @@ func (p pen) sky(t, wave int) {
 		}
 	}
 	if wave == 0 {
-		p.planet(64, 78, 36, l)
+		p.centeredSprite(64, 78, titlePlanet)
 		p.moon(398, 118, 14, l)
 	} else {
-		p.planet(418, 218, 26, l)
+		p.centeredSprite(418, 218, wavePlanets[index])
 		p.moon(45, 117, 11, l)
 	}
 	for i := 0; i < 80; i++ {
@@ -79,8 +84,21 @@ func (p pen) moon(x, y, r int, l landscape) {
 	p.FillCircle((x-4)*scale, (y+3)*scale, r/3, l.haze)
 }
 
+var titlePlanet = planetSprite(36, landscapes[0])
+var wavePlanets = makeWavePlanets()
+
+func makeWavePlanets() [len(landscapes)]*graphics.Sprite {
+	var planets [len(landscapes)]*graphics.Sprite
+	for i, l := range landscapes {
+		planets[i] = planetSprite(26, l)
+	}
+	return planets
+}
+
 // Project a tilted ring in two passes so the globe occludes its rear arc.
-func (p pen) planet(x, y, r int, l landscape) {
+func planetSprite(r int, l landscape) *graphics.Sprite {
+	x, y := 2*r, r
+	p := newArtwork(2*x+1, 2*y+1)
 	ring := func(side int) {
 		for i := -2 * r; i <= 2*r; i++ {
 			h := int(math.Sqrt(float64(4*r*r-i*i)) * 0.21)
@@ -91,7 +109,7 @@ func (p pen) planet(x, y, r int, l landscape) {
 			}
 			p.box(x+i, v-1, 1, 4, l.shade)
 			p.box(x+i, v-1, 1, 2, c)
-			p.dot(x+i, v+4, l.sun)
+			p.Pixel(x+i, v+4, l.sun)
 		}
 	}
 	ring(-1)
@@ -116,10 +134,11 @@ func (p pen) planet(x, y, r int, l landscape) {
 			if i*i+j*j >= (r-1)*(r-1) && i+j < 0 {
 				c = l.rim
 			}
-			p.dot(x+i, y+j, c)
+			p.Pixel(x+i, y+j, c)
 		}
 	}
 	ring(1)
+	return p.Sprite()
 }
 
 func (p pen) mountains(l landscape, t int) {

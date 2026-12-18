@@ -5,6 +5,27 @@ import "github.com/cliffom/turbo-go/graphics"
 type color = graphics.Color
 type pen struct{ *graphics.Canvas }
 
+// Artwork is drawn at one pixel per logical unit. Only the finished sprite
+// is scaled when the pen draws it on the screen.
+type artwork struct{ *graphics.Canvas }
+
+func newArtwork(w, h int) artwork {
+	c, err := graphics.New(w, h)
+	if err != nil {
+		panic(err)
+	}
+	c.ClearTransparent()
+	return artwork{c}
+}
+
+func (a artwork) box(x, y, w, h int, c color) {
+	a.FillRectangle(x, y, x+w-1, y+h-1, c)
+}
+
+func (p pen) centeredSprite(x, y int, s *graphics.Sprite) {
+	p.DrawSprite((x-s.Width()/2)*scale, (y-s.Height()/2)*scale, s, scale)
+}
+
 const (
 	scale           = 2
 	ink       color = 0x090b24

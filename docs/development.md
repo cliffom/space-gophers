@@ -67,27 +67,40 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkHUD` | The full in-game display, including score formatting, with 12,345 points |
 | `BenchmarkShelters/Intact` | Four intact shelters |
 | `BenchmarkShelters/Damaged` | Four shelters with three impacts each |
-| `BenchmarkPlanet` | The first wave's radius-26 planet and both passes of its ring, without the surrounding sky |
-| `BenchmarkTitleLettering` | Both words, SPACE and GOPHERS, including all four shading passes |
+| `BenchmarkPlanet` | The first wave’s radius-26 planet with its ring, without the surrounding sky |
+| `BenchmarkTitleLettering` | The two shaded title words, SPACE and GOPHERS |
 | `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |
 
 The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Sprite preparation, pixel reads and hashing stay outside the timed loops.
 
-### Baseline for procedural sprites
+### Procedural sprites
 
-These workloads match the examples in [Turbo Go #251](https://github.com/cliffom/turbo-go/issues/251). Each iteration redraws the artwork with primitives. To compare a future `Canvas.Sprite()` conversion, run the same command on both game revisions with the same graphics version and prepare snapshots outside the timed loops.
+The [artwork helper](../cmd/space-gophers/pen.go) starts with a transparent canvas at one pixel per logical unit. Each call to `Canvas.Sprite()` saves an independent copy. The game draws those snapshots at 2×. The moving sky shows through the rings and letter openings.
+
+- [Planet](../cmd/space-gophers/sky.go) draws the rear arc, globe and front arc once for the title and once per gameplay palette.
+- [Title lettering](../cmd/space-gophers/title.go) applies four shading passes to each word. The canvas dimensions include the slant, outline and shadow.
+- The pilot reuses one canvas for the four combinations of blinking eyes and a flashing antenna. Each pose has the same center, so only the draw position changes when the pilot bobs.
+
+The ten snapshots retain 487,528 bytes of pixel data. Sprite construction happens at startup, outside the drawing benchmarks.
+
+These workloads match [Turbo Go #251](https://github.com/cliffom/turbo-go/issues/251). To repeat the comparison, run both commands on the direct renderer at `0d51209` and on the snapshot renderer. Both revisions use Turbo Graphics v0.3.0.
 
 ```sh
-go test -run '^$' -bench '^Benchmark(Planet|TitleLettering|Pilot)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+go test -run '^$' -bench '^Benchmark(Planet|TitleLettering|Pilot|Title)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+go test -run '^$' -bench '^BenchmarkGameplay$' -benchmem -benchtime=1882x -count=6 ./cmd/space-gophers
 ```
 
-Median times on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.2.1. All three workloads measured zero bytes and zero allocations per draw.
+Median time per draw on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.3.0, alternating which build ran first across six pairs. The three individual components allocated zero bytes per draw. Frame allocation counts stayed the same.
 
-| Component | Direct drawing |
-| --- | ---: |
-| Ringed planet | 41.12 µs |
-| Both title words | 569.72 µs |
-| Pilot | 133.29 µs |
+| Work per iteration | Direct drawing | Snapshots | Time saved |
+| --- | ---: | ---: | ---: |
+| Ringed planet | 40.60 µs | 4.85 µs | 88.1% |
+| Both title words | 573.31 µs | 47.37 µs | 91.7% |
+| Pilot | 135.98 µs | 14.79 µs | 89.1% |
+| Title screen | 1,030.26 µs | 331.04 µs | 67.9% |
+| Gameplay tick and redraw | 307.54 µs | 270.33 µs | 12.1% |
+
+The earlier v0.2.1 baseline measured 41.12 µs for the planet, 569.72 µs for both words and 133.29 µs for the pilot.
 
 ### Pixel references
 

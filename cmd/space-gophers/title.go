@@ -1,6 +1,10 @@
 package main
 
-import "math"
+import (
+	"math"
+
+	"github.com/cliffom/turbo-go/graphics"
+)
 
 // Wide, bevelled lettering for the marquee, separate from the HUD font.
 var marquee = map[byte][9]byte{
@@ -15,20 +19,36 @@ var marquee = map[byte][9]byte{
 	'R': {126, 127, 99, 99, 127, 126, 110, 103, 99},
 }
 
-func (p pen) word(s string, y, w, h int, light, base, shade, depth color) {
+const titleOutline = 3
+
+var (
+	spaceWord   = wordSprite("SPACE", ice, 0xc6ffff, 0x52dcf5, 0x2468ba)
+	gophersWord = wordSprite("GOPHERS", 0xffffc6, 0xffde57, 0xff9635, 0xcd394d)
+)
+
+func wordSprite(s string, light, base, shade, depth color) *graphics.Sprite {
+	const (
+		w, h         = 7, 5
+		wordHeight   = 9 * h
+		slant        = 5
+		shadowHeight = 13
+	)
+	// Leave equal room for the slant and outline on either side of the word.
+	const margin = wordHeight/2/slant + titleOutline
+	p := newArtwork((len(s)*8-1)*w+2*margin, wordHeight-1+shadowHeight)
 	for layer := 0; layer < 4; layer++ {
-		for j := 0; j < 9*h; j++ {
-			x := width/2 - (len(s)*8-1)*w/2 + (9*h/2-j)/5
+		for j := 0; j < wordHeight; j++ {
+			x := margin + (wordHeight/2-j)/slant
 			for i := range len(s) {
 				glyph := marquee[s[i]]
 				for b := range 7 {
 					if glyph[j/h]&(64>>b) == 0 {
 						continue
 					}
-					u, v := x+(8*i+b)*w, y+j
+					u, v := x+(8*i+b)*w, titleOutline+j
 					switch layer {
 					case 0:
-						p.box(u-3, v-3, w+6, 13, ink)
+						p.box(u-titleOutline, j, w+2*titleOutline, shadowHeight, ink)
 					case 1:
 						p.box(u-1, v+1, w+2, 6, depth)
 					case 2:
@@ -41,7 +61,7 @@ func (p pen) word(s string, y, w, h int, light, base, shade, depth color) {
 						if j%h == 0 && (j == 0 || glyph[j/h-1]&(64>>b) == 0) {
 							c = light
 						}
-						if j%h == h-1 && (j == 9*h-1 || glyph[j/h+1]&(64>>b) == 0) {
+						if j%h == h-1 && (j == wordHeight-1 || glyph[j/h+1]&(64>>b) == 0) {
 							c = depth
 						}
 						p.box(u, v, w, 1, c)
@@ -50,11 +70,15 @@ func (p pen) word(s string, y, w, h int, light, base, shade, depth color) {
 			}
 		}
 	}
+	return p.Sprite()
 }
 
 func (p pen) titleLettering() {
-	p.word("SPACE", 107, 7, 5, ice, 0xc6ffff, 0x52dcf5, 0x2468ba)
-	p.word("GOPHERS", 160, 7, 5, 0xffffc6, 0xffde57, 0xff9635, 0xcd394d)
+	draw := func(s *graphics.Sprite, y int) {
+		p.DrawSprite((width/2-s.Width()/2)*scale, (y-titleOutline)*scale, s, scale)
+	}
+	draw(spaceWord, 107)
+	draw(gophersWord, 160)
 }
 
 func (p pen) titleScreen(g *game) {
@@ -98,8 +122,30 @@ func soundAction(muted bool) string {
 	return "MUTE"
 }
 
-// Draw the pilot in horizontal spans to retain stepped edges on the visor.
+type pilotPose struct{ blink, lit bool }
+
+var pilotSprites = makePilotSprites()
+
+func makePilotSprites() map[pilotPose]*graphics.Sprite {
+	sprites := make(map[pilotPose]*graphics.Sprite)
+	// Each snapshot keeps its own pixels and the same center as the helmet.
+	const x, y = 62, 55
+	art := newArtwork(2*x+1, 2*y+1)
+	for _, pose := range []pilotPose{{}, {lit: true}, {blink: true}, {blink: true, lit: true}} {
+		art.drawPilot(x, y, pose)
+		sprites[pose] = art.Sprite()
+		art.ClearTransparent()
+	}
+	return sprites
+}
+
 func (p pen) pilot(x, y, t int) {
+	pose := pilotPose{blink: t%235 >= 228, lit: t%60 < 30}
+	p.centeredSprite(x, y, pilotSprites[pose])
+}
+
+// Draw the pilot in horizontal spans to retain stepped edges on the visor.
+func (p artwork) drawPilot(x, y int, pose pilotPose) {
 	oval := func(dx, dy, rx, ry int, c color) {
 		for j := -ry; j <= ry; j++ {
 			w := int(float64(rx)*math.Sqrt(1-float64(j*j)/float64(ry*ry)) + 0.5)
@@ -120,7 +166,7 @@ func (p pen) pilot(x, y, t int) {
 			p.box(u-1, y-39, 2, 40, lilac)
 			oval(54, -39, 6, 6, ink)
 			oval(54, -39, 4, 4, coral)
-			if t%60 < 30 {
+			if pose.lit {
 				oval(53, -40, 2, 2, ice)
 			}
 		}
@@ -141,7 +187,7 @@ func (p pen) pilot(x, y, t int) {
 	oval(0, 8, 34, 32, 0x34cede)
 	for _, s := range []int{-1, 1} {
 		oval(s*15, -2, 15, 16, ink)
-		if t%235 >= 228 {
+		if pose.blink {
 			oval(s*15, -2, 14, 15, 0x34cede)
 			p.box(x+s*15-11, y-3, 23, 4, ink)
 		} else {

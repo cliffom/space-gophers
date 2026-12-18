@@ -20,7 +20,11 @@ For a hands-free tour, run `go run ./cmd/space-gophers -demo`. The pilot plays t
 
 ## What Turbo Graphics draws
 
-The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. The [sprite renderer](cmd/space-gophers/sprites.go) uses Turbo Graphics to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses a sprite for each colored glyph. Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
+The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. The [sprite renderer](cmd/space-gophers/sprites.go) uses Turbo Graphics to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses a sprite for each colored glyph.
+
+At startup, the game draws the [ringed planets](cmd/space-gophers/sky.go), [title lettering and pilot poses](cmd/space-gophers/title.go) on transparent canvases. Turbo Graphics v0.3.0's `Canvas.Sprite()` saves each drawing for reuse over the moving sky.
+
+Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
 
 [Controls, rules and scoring](docs/gameplay.md) · [Rendering, regression tests and benchmarks](docs/development.md)
 
