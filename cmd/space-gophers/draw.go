@@ -145,11 +145,11 @@ func (p pen) hud(g *game) {
 	p.box(0, 0, width, 32, ink)
 	p.box(0, 31, width, 1, 0x433774)
 	p.text(29, 12, 2, "SCORE", aqua)
-	p.text(79, 10, 3, digits(g.score, 6), ice)
+	p.hudNumber(79, g.score, 6, ice)
 	p.text(142, 12, 2, "BEST", lilac)
-	p.text(188, 10, 3, digits(g.best, 6), gold)
+	p.hudNumber(188, g.best, 6, gold)
 	p.text(280, 12, 2, "WAVE", aqua)
-	p.text(312, 10, 3, digits(g.wave, 2), ice)
+	p.hudNumber(312, g.wave, 2, ice)
 	p.text(387, 12, 2, "LIVES", lilac)
 	p.hearts(g.lives)
 	p.box(0, 328, width, 32, ink)
@@ -174,12 +174,11 @@ func (p pen) hud(g *game) {
 	p.text(368, 341, 2, "P  PAUSE    H  HELP    M  "+soundAction(g.muted), lilac)
 }
 
-func digits(n, width int) string {
-	s := strconv.Itoa(n)
-	if len(s) < width {
-		return "000000"[:width-len(s)] + s
-	}
-	return s
+func (p pen) hudNumber(x, n, width int, c color) {
+	var buf [20]byte // Enough for any signed 64-bit integer.
+	digits := strconv.AppendInt(buf[:0], int64(n), 10)
+	padding := "000000"[:max(0, width-len(digits))]
+	p.text(x, 10, 3, padding+string(digits), c)
 }
 
 func (p pen) panel(y, h int) {

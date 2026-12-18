@@ -188,6 +188,15 @@ func TestShelterDamageSequence(t *testing.T) {
 	}
 }
 
+func TestHUDAllocations(t *testing.T) {
+	p := testScreen(t)
+	g := startGame()
+	g.score, g.best = 12345, 123456
+	if allocs := testing.AllocsPerRun(10, func() { p.hud(&g) }); allocs != 0 {
+		t.Fatalf("got %g allocations drawing the HUD, want zero", allocs)
+	}
+}
+
 func TestMountainCache(t *testing.T) {
 	p := testScreen(t)
 	for _, tc := range []struct {

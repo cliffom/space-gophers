@@ -54,6 +54,16 @@ func BenchmarkHUD(b *testing.B) {
 	}
 }
 
+func BenchmarkHUDNumbers(b *testing.B) {
+	p := testScreen(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		p.hudNumber(79, 12345, 6, ice)
+		p.hudNumber(188, 123456, 6, gold)
+		p.hudNumber(312, 1, 2, ice)
+	}
+}
+
 func BenchmarkShelters(b *testing.B) {
 	p := testScreen(b)
 	g := startGame()

@@ -39,6 +39,8 @@ Both swarm renderers allocated zero bytes per iteration. All nine game frames an
 
 At startup, [pen.go](../cmd/space-gophers/pen.go) turns each 5×7 bitmap into a sprite for each text color. All sizes reuse those sprites. A space advances the cursor by the same six columns as a visible character. When adding a text color, include it in `makeFonts`.
 
+The HUD formats the score, best score and wave with `strconv.AppendInt` in a local buffer. It pads the numbers to a minimum of six, six and two digits respectively. Longer values keep all their digits.
+
 Each 3×3 shelter brick uses one of twelve [sprites](../cmd/space-gophers/sprites.go). The row selects one of three base colors, the cell above determines whether the top is highlighted, and every third diagonal has a stripe.
 
 Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of pixel data in total. When any of a shelter's eight rows changes, the [renderer](../cmd/space-gophers/draw.go) clears that canvas and redraws the surviving bricks, including newly exposed highlights. Each frame, `DrawCanvas()` places the nonempty shelters over the sky at 2× scale.
@@ -69,6 +71,7 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
 | `BenchmarkText` | The SCORE label at 2× and six preformatted digits at 3× |
 | `BenchmarkHUD` | The full in-game display, including score formatting, with 12,345 points |
+| `BenchmarkHUDNumbers` | Format and draw just the score, best score and wave, including leading zeros |
 | `BenchmarkShelters/Intact` | Four intact shelters with a warm cache |
 | `BenchmarkShelters/Damaged` | Four shelters with three impacts each and a warm cache |
 | `BenchmarkShelters/DamageSequence` | Draw all four shelters over the full first wave, including cache refreshes |
