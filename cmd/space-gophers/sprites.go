@@ -2,15 +2,6 @@ package main
 
 import "github.com/cliffom/turbo-go/graphics"
 
-// All artwork is built into the game, so invalid rows are a programming error.
-func mustSprite(art []string, palette map[rune]color) *graphics.Sprite {
-	s, err := graphics.NewSprite(art, palette)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
 // The four swarms share an eye and rim palette, with a different shell,
 // silhouette and animated appendages for each row.
 var bugs = [rows][9]string{
@@ -76,8 +67,8 @@ func makeBugSprites() [rows]bugSprite {
 		palette := map[rune]color{'+': c[0], '*': c[1], '-': c[2], 'o': ice, '#': ink}
 		last := len(art) - 1
 		sprites[kind] = bugSprite{
-			body: mustSprite(art[:last], palette),
-			feet: mustSprite(art[last:], palette),
+			body: graphics.MustNewSprite(art[:last], palette),
+			feet: graphics.MustNewSprite(art[last:], palette),
 		}
 	}
 	return sprites
@@ -149,7 +140,7 @@ func makeShips() (normal, charged *graphics.Sprite) {
 }
 
 func shipSprite(trim color) *graphics.Sprite {
-	return mustSprite([]string{
+	return graphics.MustNewSprite([]string{
 		"        AAAA      AAAA         ",
 		"        AAAA      AAAA         ",
 		"        ABBBBBBBBBBBBB         ",
@@ -195,7 +186,7 @@ func makeHearts() (full, empty *graphics.Sprite) {
 }
 
 func heartSprite(fill color) *graphics.Sprite {
-	return mustSprite([]string{
+	return graphics.MustNewSprite([]string{
 		" HH HH ",
 		"HHHHHHH",
 		"HHHHHHH",
@@ -208,7 +199,7 @@ func heartSprite(fill color) *graphics.Sprite {
 var normalLaser, chargedLaser, enemyShot = makeShots()
 
 func makeShots() (normal, charged, enemy *graphics.Sprite) {
-	return laserSprite(gold), laserSprite(aqua), mustSprite([]string{
+	return laserSprite(gold), laserSprite(aqua), graphics.MustNewSprite([]string{
 		"#######",
 		"#RRRRR#",
 		"#RCCCR#",
@@ -225,7 +216,7 @@ func makeShots() (normal, charged, enemy *graphics.Sprite) {
 }
 
 func laserSprite(beam color) *graphics.Sprite {
-	return mustSprite([]string{
+	return graphics.MustNewSprite([]string{
 		"  W  ",
 		"##W##",
 		"#LWL#",
@@ -249,8 +240,8 @@ func makeBricks(base color) brickSet {
 	pair := func(top color) brickPair {
 		palette := map[rune]color{'T': top, 'B': base, '-': 0x2475a4}
 		return brickPair{
-			plain:   mustSprite([]string{"TTT", "TTT", "BBB"}, palette),
-			striped: mustSprite([]string{"TTT", "TTT", "---"}, palette),
+			plain:   graphics.MustNewSprite([]string{"TTT", "TTT", "BBB"}, palette),
+			striped: graphics.MustNewSprite([]string{"TTT", "TTT", "---"}, palette),
 		}
 	}
 	return brickSet{normal: pair(base), exposed: pair(0xb7fff5)}

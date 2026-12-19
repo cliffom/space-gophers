@@ -20,11 +20,11 @@ For a hands-free tour, run `go run ./cmd/space-gophers -demo`. The pilot plays t
 
 ## What Turbo Graphics draws
 
-The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. The [sprite renderer](cmd/space-gophers/sprites.go) uses Turbo Graphics to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses a sprite for each colored glyph.
+The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. At startup, the [sprite renderer](cmd/space-gophers/sprites.go) uses `graphics.MustNewSprite()` to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses the same constructor for each colored glyph.
 
 At startup, the game draws the [ringed planets and moons](cmd/space-gophers/sky.go), [saucer lights](cmd/space-gophers/sprites.go), [title lettering and pilot poses](cmd/space-gophers/title.go) on transparent canvases. `Canvas.Sprite()` saves each drawing for reuse over the moving sky.
 
-The [mountain ridges](docs/development.md#scrolling-mountains) share a canvas that the game redraws when either ridge scrolls or the palette changes. Each [shelter](docs/development.md#drawing-text-and-shelters) has its own canvas so a hit only requires rebuilding the damaged shelter. Turbo Graphics v0.4.0's `DrawCanvas()` draws these canvases directly onto the screen without allocating new sprites.
+The [mountain ridges](docs/development.md#scrolling-mountains) share a canvas that the game redraws when either ridge scrolls or the palette changes. Each [shelter](docs/development.md#drawing-text-and-shelters) has its own canvas so a hit only requires rebuilding the damaged shelter. `DrawCanvas()` draws these canvases directly onto the screen without allocating new sprites.
 
 Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
 

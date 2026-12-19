@@ -33,7 +33,7 @@ Run `make bench-wave` to measure all 1,882 updates and redraws as one operation.
 
 ### Drawing the swarm
 
-Each bug uses two sprites. `NewSprite` resolves the colors for the body and feet once at startup. The feet move one logical pixel to either side, half the width of an artwork cell. Drawing them separately preserves both poses with the same artwork. The side appendages still use rectangles.
+Each bug uses two sprites. `MustNewSprite` resolves the colors for the body and feet once at startup. The feet move one logical pixel to either side, half the width of an artwork cell. Drawing them separately preserves both poses with the same artwork. The side appendages still use rectangles.
 
 `BenchmarkSwarm` draws 36 bugs, alternating poses over a fixed sky. `BenchmarkMakeBugSprites` measures the one-time preparation of all eight sprites. Four paired runs on an Apple M4 Max with Go 1.27.5 gave these median times, alternating which version ran first and using `-benchtime=750ms`.
 
@@ -60,7 +60,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. The current renderer requires `DrawCanvas()`, introduced in v0.4.0. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `MustNewSprite()`, introduced in v0.5.0. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-go/graphics)" ROUNDS=1
@@ -100,13 +100,18 @@ The [component benchmarks](../cmd/space-gophers/components_test.go) use the same
 
 ### Built-in sprite construction
 
-For [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247), `BenchmarkMakeBuiltinSprites` rebuilds the complete set that uses the local `mustSprite` helper. Each iteration constructs 301 glyphs (43 characters in seven colors), 12 shelter bricks, eight bug parts, three projectiles, two ships and two hearts. Timing includes generating the glyph rows and preparing palettes. It excludes drawing and procedural artwork captured with `Canvas.Sprite()`.
+Space Gophers uses `graphics.MustNewSprite()` for built-in artwork because an invalid row or palette is a programming error. For [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247), `BenchmarkMakeBuiltinSprites` rebuilds all 328 sprites. Each iteration constructs 301 glyphs (43 characters in seven colors), 12 shelter bricks, eight bug parts, three projectiles, two ships and two hearts. Timing includes generating the glyph rows and preparing palettes. It excludes drawing and procedural artwork captured with `Canvas.Sprite()`.
 
 ```sh
 go test -run '^$' -bench '^BenchmarkMakeBuiltinSprites$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
 ```
 
-With Turbo Graphics v0.4.1 and the local helper, the median of six samples on an Apple M4 Max with Go 1.27.5 was **52.87 µs, 77,206 B and 966 allocations per set**. The game pays this cost once at startup.
+To repeat the migration comparison, run the benchmark at `0fdefc4` for the local helper and on the v0.5.0 renderer for `MustNewSprite`. Six alternating pairs on an Apple M4 Max with Go 1.27.5 gave the following medians. The game pays this cost once at startup.
+
+| Constructor | Time per set | Bytes per set | Allocations per set |
+| --- | ---: | ---: | ---: |
+| v0.4.1 with the local helper | 52.17 µs | 77,207 | 966 |
+| v0.5.0 with `graphics.MustNewSprite` | 52.13 µs | 77,207 | 966 |
 
 ### Sky gradient
 

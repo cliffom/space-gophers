@@ -135,7 +135,7 @@ func makeFonts() map[color]*bitmapFont {
 			art[row] = string(line)
 		}
 		for c, font := range fonts {
-			font[ch] = mustSprite(art[:], map[rune]color{'#': c})
+			font[ch] = graphics.MustNewSprite(art[:], map[rune]color{'#': c})
 		}
 	}
 	return fonts
