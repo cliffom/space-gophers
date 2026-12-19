@@ -92,6 +92,28 @@ Run `make bench-wave` to measure all 1,882 updates and redraws as one operation.
 
 [TestFullWaveAllocations](../cmd/space-gophers/game_test.go) requires the pilot to reach wave two after 1,882 ticks with zero heap allocations using the warmed slices. Both benchmarks create the screen and drawing caches before timing begins and include all cache refreshes during play. Pixel verification runs separately.
 
+### Drawing projectiles
+
+Run `make bench-projectiles` to check the recorded wave and measure the 2× sprite draws tracked in [Turbo Graphics #12](https://github.com/cliffom/turbo-graphics/issues/12). The individual cases call `DrawSprite` once at the same positions used in `BenchmarkShots`. The three-shot and full-wave cases also include the game's [sprite selection and positioning](../cmd/space-gophers/draw.go).
+
+`BenchmarkProjectiles/FullWave` copies the shots after each demo update before timing starts. One operation replays all 1,882 frames, including empty frames, through `pen.shots`. It excludes simulation, other drawing and pixel capture. [TestProjectileSequence](../cmd/space-gophers/render_test.go) checks every frame against a fresh simulation, verifies the counts (3,939 normal lasers, 5,414 charged lasers and 1,776 enemy shots) and requires zero allocations during drawing.
+
+The v0.11.0 baseline uses six 450 ms samples on an Apple M4 Max with Go 1.27.5, darwin/arm64. All samples measured **0 B/op and 0 allocs/op**.
+
+| Work per operation | Median | Range |
+| --- | ---: | ---: |
+| Normal laser (5×11) | 65.30 ns | 64.00–65.74 ns |
+| Charged laser (5×11) | 65.00 ns | 64.79–65.85 ns |
+| Enemy shot (7×12) | 102.55 ns | 99.17–104.40 ns |
+| Three projectiles | 258.05 ns | 252.90–260.30 ns |
+| First wave, 11,129 projectile draws | 855.13 µs | 835.54–863.90 µs |
+
+To repeat the baseline, run
+
+```sh
+go test -run '^TestProjectileSequence$' -bench '^Benchmark(Shots|Projectiles)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+```
+
 ### Drawing the swarm
 
 Each bug uses two sprites. `MustNewSprite` resolves the colors for the body and feet once at startup. The feet move one logical pixel to either side, half the width of an artwork cell. Drawing them separately preserves both poses with the same artwork. The side appendages still use rectangles.
@@ -140,6 +162,8 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkShip` | One ship and its exhaust, alternating normal and charged palettes every 48 ticks |
 | `BenchmarkHearts` | Three life icons, two full and one empty |
 | `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
+| `BenchmarkProjectiles/NormalLaser`, `ChargedLaser` and `EnemyShot` | One fully visible projectile sprite at 2× |
+| `BenchmarkProjectiles/FullWave` | Draw the [first wave’s projectile sequence](#drawing-projectiles) across 1,882 frames |
 | `BenchmarkText` | The SCORE label at 2× and six preformatted digits at 3× |
 | `BenchmarkHUD` | The full in-game display, including score formatting, with 12,345 points |
 | `BenchmarkHUDNumbers` | Format and draw just the score, best score and wave, including leading zeros |

@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -115,6 +116,40 @@ func TestRenderHashes(t *testing.T) {
 	}
 	if hashes.String() != string(want) {
 		t.Errorf("unexpected Turbo Graphics output, compare with %s\n%s", path, hashes.String())
+	}
+}
+
+func TestProjectileSequence(t *testing.T) {
+	frames := projectileSequence()
+	g := startGame()
+	var normal, charged, enemy int
+	for i, shots := range frames {
+		g.update(demo(&g))
+		if !slices.Equal(shots, g.shots) {
+			t.Fatalf("projectiles at tick %d: got %v, want %v", i+1, shots, g.shots)
+		}
+		for _, s := range shots {
+			switch {
+			case s.dy >= 0:
+				enemy++
+			case s.charged:
+				charged++
+			default:
+				normal++
+			}
+		}
+	}
+	if g.wave != 2 || g.tick != waveFrames || normal != 3939 || charged != 5414 || enemy != 1776 {
+		t.Fatalf("wave %d tick %d: %d normal, %d charged, %d enemy shots", g.wave, g.tick, normal, charged, enemy)
+	}
+	p := testScreen(t)
+	allocs := testing.AllocsPerRun(1, func() {
+		for _, shots := range frames {
+			p.shots(shots)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("got %g allocations drawing the projectile sequence, want zero", allocs)
 	}
 }
 

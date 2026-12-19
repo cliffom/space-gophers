@@ -43,6 +43,7 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 | `make bench-input` | Check controls and benchmark [neutral and active input mapping](docs/development.md#input-mapping) |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |
 | `make bench-wave` | Measure [a full wave](docs/development.md#full-wave-allocations) with fresh and reused shot and explosion slices |
+| `make bench-projectiles` | Measure [projectile drawing](docs/development.md#drawing-projectiles) individually, in a group of three and across the first wave |
 | `make bench-components` | Measure individual [drawing components](docs/development.md#checking-a-turbo-graphics-upgrade), including mountain reuse and refreshes |
 | `make compare-graphics GRAPHICS=../turbo-graphics` | [Compare the pinned library with a local checkout or release](docs/development.md#checking-a-turbo-graphics-upgrade) |
 | `make clean` | Remove the compiled game from `bin/` |

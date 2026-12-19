@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	graphics "github.com/cliffom/turbo-graphics"
+)
 
 // Rebuild all 328 sprites created from rows and palettes at startup.
 // Procedural artwork captured with Canvas.Sprite is a separate workload.
@@ -46,6 +51,56 @@ func BenchmarkShots(b *testing.B) {
 	for b.Loop() {
 		p.shots(shots)
 	}
+}
+
+func BenchmarkProjectiles(b *testing.B) {
+	p := testScreen(b)
+	// Isolate the three 2× DrawSprite calls at the positions used by BenchmarkShots.
+	for _, tc := range []struct {
+		name   string
+		sprite *graphics.Sprite
+		x, y   int
+	}{
+		{"NormalLaser", normalLaser, 180 - 2, 190},
+		{"ChargedLaser", chargedLaser, 220 - 2, 210},
+		{"EnemyShot", enemyShot, 300 - 3, 145 - 10},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			x, y := tc.x*scale, tc.y*scale
+			b.ReportAllocs()
+			for b.Loop() {
+				p.DrawSprite(x, y, tc.sprite, scale)
+			}
+		})
+	}
+
+	b.Run("FullWave", func(b *testing.B) {
+		frames := projectileSequence()
+		draws := 0
+		for _, shots := range frames {
+			draws += len(shots)
+		}
+		b.ReportAllocs()
+		for b.Loop() {
+			for _, shots := range frames {
+				p.shots(shots)
+			}
+		}
+		b.ReportMetric(float64(len(frames)), "frames/op")
+		b.ReportMetric(float64(draws), "shots/op")
+	})
+}
+
+// Record after each update, as in BenchmarkFullWave. The game reuses the
+// shot slice, so each frame needs its own copy before the next update.
+func projectileSequence() [][]shot {
+	g := startGame()
+	frames := make([][]shot, waveFrames)
+	for i := range frames {
+		g.update(demo(&g))
+		frames[i] = slices.Clone(g.shots)
+	}
+	return frames
 }
 
 // Use preformatted digits to isolate the two text sizes in the score display.
