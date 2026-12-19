@@ -1,5 +1,3 @@
-//go:build clocktest
-
 package main
 
 import (
@@ -8,7 +6,18 @@ import (
 	"time"
 
 	graphics "github.com/cliffom/turbo-graphics"
+	"github.com/cliffom/turbo-graphics/graphicstest"
 )
+
+func testClock(t testing.TB, a *animation, draw func()) *graphicstest.Fixed {
+	t.Helper()
+	a.pen = testScreen(t)
+	clock, err := graphicstest.NewFixed(a.pen.Canvas, updateRate, a.update, draw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return clock
+}
 
 // Include the starting instant, then three seconds of display callbacks.
 // Round each absolute timestamp independently, as a real clock would.
@@ -30,8 +39,8 @@ func TestSimulationClockCadence(t *testing.T) {
 			g.update(controls{pulse: true})
 			start := g.tick
 			draws := 0
-			clock := graphics.NewClockDriver(testScreen(t).Canvas, updateRate, a.update, func() { draws++ })
-			clock.Frame(times[0], graphics.ClockSample{})
+			clock := testClock(t, &a, func() { draws++ })
+			clock.Frame(times[0], graphicstest.Sample{})
 			if draws != 0 || g.tick != start {
 				t.Fatal("first frame did not retain the initial picture")
 			}
@@ -41,7 +50,7 @@ func TestSimulationClockCadence(t *testing.T) {
 				want := i * 60 / hz
 				wantDraws := min(1, want-(i-1)*60/hz)
 				draws = 0
-				clock.Frame(times[i], graphics.ClockSample{})
+				clock.Frame(times[i], graphicstest.Sample{})
 				if draws != wantDraws || g.tick-start != want || g.power != 180-want {
 					t.Fatalf("frame %d: draws=%d ticks=%d power=%d, want %d, %d, %d",
 						i, draws, g.tick-start, g.power, wantDraws, want, 180-want)
@@ -51,18 +60,18 @@ func TestSimulationClockCadence(t *testing.T) {
 	}
 }
 
-func keys(k ...graphics.Key) graphics.ClockSample {
-	return graphics.ClockSample{Keys: k}
+func keys(k ...graphics.Key) graphicstest.Sample {
+	return graphicstest.Sample{Keys: k}
 }
 
-func padButtons(b ...graphics.GamepadButton) graphics.ClockSample {
-	return graphics.ClockSample{Connected: true, Buttons: b}
+func padButtons(b ...graphics.GamepadButton) graphicstest.Sample {
+	return graphicstest.Sample{Connected: true, Buttons: b}
 }
 
 func TestSimulationClockBufferedInput(t *testing.T) {
 	for _, tc := range []struct {
 		name                        string
-		neutral, pulse, fire, right graphics.ClockSample
+		neutral, pulse, fire, right graphicstest.Sample
 	}{
 		{"keyboard", keys(), keys(graphics.KeyShiftLeft, graphics.KeyLeft),
 			keys(graphics.KeySpace, graphics.KeyM), keys(graphics.KeyRight)},
@@ -74,7 +83,7 @@ func TestSimulationClockBufferedInput(t *testing.T) {
 			g := &a.game
 			g.charge = pulseCost
 			now := time.Unix(1, 0)
-			clock := graphics.NewClockDriver(testScreen(t).Canvas, updateRate, a.update, func() {})
+			clock := testClock(t, &a, func() {})
 			clock.Frame(now, tc.neutral)
 			clock.Frame(now.Add(5*time.Millisecond), tc.pulse)
 			clock.Frame(now.Add(8*time.Millisecond), tc.fire)
@@ -93,7 +102,7 @@ func TestSimulationClockBufferedInput(t *testing.T) {
 
 func TestGamepadDisconnectBetweenTicks(t *testing.T) {
 	a := animation{game: startGame()}
-	clock := graphics.NewClockDriver(testScreen(t).Canvas, updateRate, a.update, func() {})
+	clock := testClock(t, &a, func() {})
 	now := time.Unix(1, 0)
 	pad := padButtons()
 	clock.Frame(now, pad)
@@ -113,10 +122,10 @@ func TestGamepadDisconnectBetweenTicks(t *testing.T) {
 
 func TestSimulationClockFocus(t *testing.T) {
 	a := animation{game: startGame()}
-	clock := graphics.NewClockDriver(testScreen(t).Canvas, updateRate, a.update, func() {})
+	clock := testClock(t, &a, func() {})
 	now := time.Unix(1, 0)
 	clock.Frame(now, keys())
-	clock.Frame(now.Add(time.Millisecond), graphics.ClockSample{Unfocused: true})
+	clock.Frame(now.Add(time.Millisecond), graphicstest.Sample{Unfocused: true})
 	held := keys(graphics.KeyEnter, graphics.KeySpace)
 	clock.Frame(now.Add(2*time.Millisecond), held)
 	clock.Frame(now.Add(19*time.Millisecond), held)
@@ -135,7 +144,7 @@ func TestSimulationClockGap(t *testing.T) {
 	now := time.Unix(1, 0)
 	a := animation{game: startGame()}
 	g := &a.game
-	clock := graphics.NewClockDriver(testScreen(t).Canvas, updateRate, a.update, func() {})
+	clock := testClock(t, &a, func() {})
 	clock.Frame(now, keys())
 	// Exactly 250 ms still runs all 15 ticks, including held auto-fire.
 	now = now.Add(250 * time.Millisecond)
@@ -181,7 +190,7 @@ func BenchmarkSimulationClock(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			var a animation
-			clock := graphics.NewClockDriver(testScreen(b).Canvas, updateRate, a.update, func() {})
+			clock := testClock(b, &a, func() {})
 			early, now := start.Add(time.Second/120), start.Add(tc.dt)
 			tap := keys(graphics.KeySpace)
 			buffer := tc.name == "BufferedTap"
@@ -191,20 +200,20 @@ func BenchmarkSimulationClock(b *testing.B) {
 				if buffer {
 					clock.Frame(early, tap)
 				}
-				clock.Frame(now, graphics.ClockSample{})
+				clock.Frame(now, graphicstest.Sample{})
 			}
 		})
 	}
 }
 
 // Allocate the driver and bind callbacks once, outside the measured replay.
-func clockReplay(t testing.TB, times []time.Time, start game, screen *pen) func() (int, int) {
+func clockReplay(t testing.TB, times []time.Time, start game, render bool) func() (int, int) {
 	a := animation{autoplay: true}
 	frames := 0
-	clock := graphics.NewClockDriver(testScreen(t).Canvas, updateRate, a.update, func() {
+	clock := testClock(t, &a, func() {
 		frames++
-		if screen != nil {
-			a.game.draw(*screen)
+		if render {
+			a.game.draw(a.pen)
 		}
 		a.redraw = false
 	})
@@ -212,7 +221,9 @@ func clockReplay(t testing.TB, times []time.Time, start game, screen *pen) func(
 		a.game, frames = start, 0
 		clock.Reset(times[0])
 		for _, now := range times[1:] {
-			clock.Frame(now, graphics.ClockSample{})
+			if !clock.Frame(now, graphicstest.Sample{}) {
+				t.Fatal("demo stopped during the three-second replay")
+			}
 		}
 		return a.game.tick, frames
 	}
@@ -221,7 +232,7 @@ func clockReplay(t testing.TB, times []time.Time, start game, screen *pen) func(
 func TestSimulationClockReplay(t *testing.T) {
 	start := startGameWithWarmSlices()
 	for _, hz := range []int{30, 60, 120} {
-		run := clockReplay(t, clockSchedule(hz), start, nil)
+		run := clockReplay(t, clockSchedule(hz), start, false)
 		var ticks, frames int
 		allocs := testing.AllocsPerRun(1, func() {
 			ticks, frames = run()
@@ -237,23 +248,20 @@ func BenchmarkClockReplay(b *testing.B) {
 	for _, hz := range []int{30, 60, 120} {
 		times := clockSchedule(hz)
 		b.Run(fmt.Sprintf("%dHz", hz), func(b *testing.B) {
-			run := func(b *testing.B, screen *pen) {
-				replay := clockReplay(b, times, start, screen)
+			run := func(b *testing.B, render bool) {
+				replay := clockReplay(b, times, start, render)
 				var ticks, frames int
 				b.ReportAllocs()
 				for b.Loop() {
 					ticks, frames = replay()
 				}
 				b.ReportMetric(float64(ticks), "ticks/op")
-				if screen != nil {
+				if render {
 					b.ReportMetric(float64(frames), "draws/op")
 				}
 			}
-			b.Run("Updates", func(b *testing.B) { run(b, nil) })
-			b.Run("WithDraw", func(b *testing.B) {
-				p := testScreen(b)
-				run(b, &p)
-			})
+			b.Run("Updates", func(b *testing.B) { run(b, false) })
+			b.Run("WithDraw", func(b *testing.B) { run(b, true) })
 		})
 	}
 }

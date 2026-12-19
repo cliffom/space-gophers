@@ -14,16 +14,15 @@ demo:
 
 test:
 	$(GO) test ./...
-	@GO="$(GO)" bash scripts/test-clock.sh -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)'
 
 verify-pixels:
 	$(GO) test -count=1 -v -run '^Test(RenderHashes|FullReplay)$$' $(GAME)
 
-bench: bench-clock
+bench:
 	$(GO) test -run '^$$' -bench . -benchmem $(GAME)
 
 bench-clock:
-	@GO="$(GO)" bash scripts/test-clock.sh -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$$' -benchmem -benchtime=450ms
+	$(GO) test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$$' -benchmem -benchtime=450ms $(GAME)
 
 bench-wave:
 	$(GO) test -run '^$$' -bench '^BenchmarkFullWave$$' -benchmem -benchtime=3x $(GAME)

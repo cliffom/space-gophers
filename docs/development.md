@@ -24,14 +24,14 @@ The gameplay benchmark measures one simulation tick and a full redraw, cycling t
 
 ### Simulation clock
 
-Run `make bench-clock` to check the 60 Hz simulation and measure [Turbo Go #243](https://github.com/cliffom/turbo-go/issues/243). The [clock tests](../cmd/space-gophers/clock_test.go) feed synthetic timestamps and input to the same scheduler used by `AnimateFixed`. The cadence test checks the tick count, draw count and remaining pulse time at every callback at 30, 60, 75, 90, 120, 144 and 165 Hz. It computes each timestamp from the frame number to avoid cumulative rounding errors.
+Run `make bench-clock` to test and benchmark the 60 Hz simulation. The [clock tests](../cmd/space-gophers/clock_test.go) also run under `go test ./...`. The cadence test checks the tick count, draw count and remaining pulse time at every callback at 30, 60, 75, 90, 120, 144 and 165 Hz. It computes each timestamp from the frame number to avoid cumulative rounding errors.
 
 Input tests cover short taps, held controls, a disconnect followed by a reconnect between ticks, and brief focus loss. A 250 ms interval runs 15 ticks. A longer gap clears pending input and pauses a live battle, while the demo advances one tick.
 
-Turbo Graphics exposes its fixed clock only through a native window. [The test script](../scripts/test-clock.sh) copies the pinned graphics sources into a temporary module and adds a [test driver](../scripts/testdata/clock.go) that supplies time and raw input to the library's internal `window.advance`. Only this driver depends on private library details. Check it if a future release changes those internals. The game, module cache and normal `go test ./...` build use the unmodified library. Run `make test` to include the extra clock tests, or repeat the timing samples with the following command.
+Turbo Graphics v0.10.0 added `graphicstest.NewFixed`, which runs the same scheduler as `Canvas.AnimateFixed` without opening a window. Each call to `Frame` supplies a timestamp and a `graphicstest.Sample` containing the held controls. The benchmarks reuse the driver with `Reset(start)`, which primes the clock with neutral input. They reset the game state separately. To repeat the timing samples, run
 
 ```sh
-bash scripts/test-clock.sh -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$' -benchmem -benchtime=450ms -count=6
+go test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
 ```
 
 `BenchmarkSimulationClock` starts each operation on the idle title screen with a reset clock and skips drawing. The original v0.6.0 benchmark received already mapped game controls. The v0.8.0 measurement also includes resetting the input filter, processing raw input and dispatching the game's callbacks. These timings describe different amounts of work.
@@ -46,7 +46,7 @@ bash scripts/test-clock.sh -run '^Test(SimulationClock|GamepadDisconnectBetweenT
 
 `BenchmarkClockReplay` starts from a fresh wave with warmed shot and explosion slices. One operation plays three simulated seconds using the demo pilot. `Updates` measures scheduling and simulation. `WithDraw` also calls `game.draw` once per batch, excluding the initial paint and demo banner.
 
-For a like-for-like replay, a temporary v0.6.0 build passed neutral samples through its own `window.advance`, `readInput` and local clock. The v0.8.0 build used the driver above. Both processed 180 ticks.
+For a like-for-like replay, a temporary v0.6.0 build passed neutral samples through its own `window.advance`, `readInput` and local clock. The v0.8.0 build used the former private test driver. Both processed 180 ticks.
 
 | Display rate | Callbacks | Draws | v0.6.0 updates | v0.8.0 updates | v0.6.0 with draw | v0.8.0 with draw |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -55,6 +55,23 @@ For a like-for-like replay, a temporary v0.6.0 build passed neutral samples thro
 | 120 Hz | 360 | 180 | 35.75 µs | 36.20 µs | 17.92 ms | 17.56 ms |
 
 Both tables show medians of six alternating pairs on an Apple M4 Max with Go 1.27.5. All samples measured **0 B and 0 allocations per operation**. These offscreen measurements exclude hardware polling, audio playback and presentation. Use a windowed replay to assess display pacing and input latency.
+
+#### Migrating to `graphicstest`
+
+The v0.9.2 baseline at `c48508c` used a temporary copy of Turbo Graphics with a private clock driver. The v0.10.0 tests use the released module directly. The following medians cover six alternating pairs at 250 ms per sample on the same machine and Go version. All 11 clock cases stayed at **0 B/op and 0 allocs/op**.
+
+| Work per operation | v0.9.2 private driver | v0.10.0 `graphicstest` |
+| --- | ---: | ---: |
+| Early | 52.61 ns | 50.28 ns |
+| One tick | 85.30 ns | 90.01 ns |
+| Catch up three ticks | 138.65 ns | 155.70 ns |
+| Long gap | 85.12 ns | 89.44 ns |
+| Buffered tap | 131.65 ns | 134.55 ns |
+| 30 Hz replay, updates only / with draw | 24.95 µs / 8.91 ms | 24.40 µs / 8.82 ms |
+| 60 Hz replay, updates only / with draw | 28.27 µs / 17.32 ms | 27.83 µs / 17.15 ms |
+| 120 Hz replay, updates only / with draw | 37.20 µs / 17.56 ms | 36.18 µs / 17.26 ms |
+
+The three-tick case took an additional 17 ns on the idle title screen. The demo replay measured slightly faster at each display rate, with overlapping timing ranges across versions. The comparison includes both the library change and the test driver change.
 
 ### Full-wave allocations
 
@@ -94,7 +111,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both builds must use the standalone `github.com/cliffom/turbo-graphics` module. To compare against an older `github.com/cliffom/turbo-go/graphics` release, build the game revision that used that import path separately. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `github.com/cliffom/turbo-graphics/graphicstest` (v0.10.0 or later). For older releases, build the corresponding game revision separately, such as `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-graphics)" ROUNDS=1
