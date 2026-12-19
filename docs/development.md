@@ -89,6 +89,7 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkPlanet` | The first wave’s radius-26 planet with its ring, without the surrounding sky |
 | `BenchmarkTitleLettering` | The two shaded title words, SPACE and GOPHERS |
 | `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |
+| `BenchmarkMountains/DrawCanvas` | Draw the cached 480×74 mountain canvas once at 2× scale |
 | `BenchmarkMountains/Scrolling` | Advance one tick and draw both ridges, including periodic cache refreshes |
 | `BenchmarkMountains/Still` | Redraw an unchanged view from a warm cache |
 | `BenchmarkMountains/Refresh` | Advance 19 ticks to force a refresh, then draw the new view |
@@ -155,6 +156,14 @@ The earlier v0.2.1 baseline measured 41.12 µs for the planet, 569.72 µs for bo
 ### Scrolling mountains
 
 Each screen reuses one transparent 480×74 canvas. The two ridges move every 45 and 19 ticks. A change to either offset or to the palette triggers a redraw of both ridges. Every frame, `DrawCanvas()` places the current ridges over the sky at 2× scale. A rectangle fills the solid area below them.
+
+For [Turbo Go #261](https://github.com/cliffom/turbo-go/issues/261), `BenchmarkMountains/DrawCanvas` prepares the first wave’s ridges at tick 0 before timing starts. Each iteration measures only the fully visible 2× draw into a 960×148 region. The `Still` benchmark also checks the cache and fills the solid base.
+
+```sh
+go test -run '^$' -bench '^BenchmarkMountains$/^DrawCanvas$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+```
+
+The Turbo Graphics v0.5.0 baseline on an Apple M4 Max with Go 1.27.5 was **29.36 µs per draw** (median of six samples). All six samples measured **0 B and 0 allocations per draw**.
 
 The two scroll periods align every 855 ticks. With a fixed palette and a warm cache, 63 of those ticks redraw the ridges. The [mountain tests](../cmd/space-gophers/render_test.go) check that count and require zero allocations across a full cycle. Measuring one tick at a time can hide occasional allocations because Go reports whole allocations per operation.
 

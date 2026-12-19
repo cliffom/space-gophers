@@ -161,6 +161,17 @@ func BenchmarkPilot(b *testing.B) {
 const mountainCycleTicks = 855
 
 func BenchmarkMountains(b *testing.B) {
+	// Isolate the 2× draw from the cache check and solid base in p.mountains.
+	b.Run("DrawCanvas", func(b *testing.B) {
+		p := testScreen(b)
+		p.ridges.update(landscapes[0], 0)
+		src := p.ridges.art.Canvas
+		b.ReportAllocs()
+		for b.Loop() {
+			p.DrawCanvas(0, mountainTop*scale, src, scale)
+		}
+	})
+
 	for _, tc := range []struct {
 		name string
 		step int
