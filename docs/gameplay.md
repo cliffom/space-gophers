@@ -15,6 +15,8 @@ Stop the bugs before they reach your ship. Each time the formation reaches an ed
 
 You can also hold the left mouse button to steer toward the pointer and fire. Right-click to use your pulse. Opening help freezes the action. A long gap between frames, such as switching away from the game, pauses a live battle.
 
+On macOS, the game asks the system to send Back / Select presses immediately. This can disable system shortcuts tied to that button while you play.
+
 ## Surviving a wave
 
 - **Cover** absorbs fire from both directions. Shoot a tunnel through a shelter or fire through a gap. Bugs can crush shelters as they descend. Clearing a wave restores all four.

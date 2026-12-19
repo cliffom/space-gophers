@@ -123,6 +123,7 @@ func readInput(in graphics.Input) controls {
 // Gamepad input is the only part of the game that needs Ebitengine directly.
 type controller struct {
 	ids       []ebiten.GamepadID
+	active    ebiten.GamepadID
 	connected bool
 }
 
@@ -131,6 +132,10 @@ func (p *controller) read(c *controls, gap bool) {
 	for _, id := range p.ids {
 		if !ebiten.IsStandardGamepadLayoutAvailable(id) {
 			continue
+		}
+		if !p.connected || p.active != id {
+			configureSelectButtons()
+			p.active, p.connected = id, true
 		}
 		axis := ebiten.StandardGamepadAxisValue(id, ebiten.StandardGamepadAxisLeftStickHorizontal)
 		c.left = c.left || axis < -0.35 || ebiten.IsStandardGamepadButtonPressed(id, ebiten.StandardGamepadButtonLeftLeft)
@@ -143,7 +148,6 @@ func (p *controller) read(c *controls, gap bool) {
 			c.help = c.help || pressed(ebiten.StandardGamepadButtonCenterLeft)
 			c.mute = c.mute || pressed(ebiten.StandardGamepadButtonRightLeft)
 		}
-		p.connected = true
 		return
 	}
 	if p.connected {
