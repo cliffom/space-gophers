@@ -38,8 +38,9 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 | `make run` | Play from source |
 | `make demo` | Watch the first wave with sound |
 | `make test` | Run gameplay, rendering and fixed-rate timing tests |
-| `make verify-pixels` | Recheck the 2,074-frame replay and 11 reference scenes without the test cache |
+| `make verify-pixels` | Recheck the 2,074-frame replay, 11 reference scenes, screen transitions and demo banner without the test cache |
 | `make bench` | Measure frame time and allocations offscreen |
+| `make bench-input` | Check controls and benchmark [neutral and active input mapping](docs/development.md#input-mapping) |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |
 | `make bench-wave` | Measure [a full wave](docs/development.md#full-wave-allocations) with fresh and reused shot and explosion slices |
 | `make bench-components` | Measure individual [drawing components](docs/development.md#checking-a-turbo-graphics-upgrade), including mountain reuse and refreshes |

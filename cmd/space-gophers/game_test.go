@@ -1,10 +1,6 @@
 package main
 
-import (
-	"testing"
-
-	graphics "github.com/cliffom/turbo-graphics"
-)
+import "testing"
 
 func startGame() game {
 	var g game
@@ -159,43 +155,6 @@ func TestFormation(t *testing.T) {
 	g.moveFleet()
 	if g.mode != gameOver {
 		t.Fatal("fleet reached the base")
-	}
-}
-
-func TestAnimationRedraw(t *testing.T) {
-	a := animation{game: startGame(), pen: testScreen(t), sounds: make(audioQueue, 2)}
-	a.game.lives = 1
-	a.game.shots = []shot{{x: a.game.x, y: shipY - 9, dy: 2}}
-	// The first tick ends the game. The second is idle, before the same draw.
-	a.update(graphics.Input{})
-	a.update(graphics.Input{})
-	if a.game.mode != gameOver || !a.redraw || len(a.sounds) != 1 || <-a.sounds != loss {
-		t.Fatal("lost the game-over frame or sound during catch-up")
-	}
-	a.draw()
-	if a.redraw {
-		t.Fatal("draw did not consume the pending frame")
-	}
-	a.update(graphics.Input{})
-	if a.redraw {
-		t.Fatal("unchanged game-over screen requested a redraw")
-	}
-}
-
-func TestDemoClearsWave(t *testing.T) {
-	a := animation{autoplay: true}
-	for i := 0; i < waveFrames; i++ {
-		if !a.update(graphics.Input{}) {
-			t.Fatalf("demo exited early at update %d", i+1)
-		}
-	}
-	// One update launches the game before the first wave starts.
-	if a.update(graphics.Input{}) {
-		t.Fatal("demo continued into wave two")
-	}
-	g := &a.game
-	if g.wave != 2 || g.score != 2750 || g.fleet.remaining != rows*cols || g.covers[0] != newShelter() {
-		t.Fatalf("wave %d score %d bugs %d", g.wave, g.score, g.fleet.remaining)
 	}
 }
 

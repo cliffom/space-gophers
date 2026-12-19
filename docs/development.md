@@ -22,16 +22,26 @@ make bench
 
 The gameplay benchmark measures one simulation tick and a full redraw, cycling through the first wave. The title benchmark draws the animated marquee. All benchmarks exclude window presentation, input polling and audio playback.
 
+### Input mapping
+
+Run `make bench-input` to check the controls and measure [`readInput`](../cmd/space-gophers/main.go). The [input tests](../cmd/space-gophers/input_test.go) use `graphicstest` to feed the game mouse clicks, held buttons, drags across the canvas boundary and simultaneous keyboard input. They also check that a controller connected with a tilted stick requires centering and that movement starts only beyond ±0.35.
+
+`BenchmarkReadInput/Neutral` maps an empty `graphics.Input`. `Active` connects a controller at rest, then captures a single update with D, Space and the east and west face buttons pressed. It checks for movement to the right, firing, pulse and mute before timing begins. Both cases reuse one snapshot so that the measurement excludes scheduling and input filtering.
+
+With Turbo Graphics v0.10.0 on an Apple M4 Max and Go 1.27.5, six 450 ms samples gave medians of **13.38 ns** for neutral input and **13.52 ns** for active input. Both measured **0 B/op and 0 allocs/op**.
+
 ### Simulation clock
 
 Run `make bench-clock` to test and benchmark the 60 Hz simulation. The [clock tests](../cmd/space-gophers/clock_test.go) also run under `go test ./...`. The cadence test checks the tick count, draw count and remaining pulse time at every callback at 30, 60, 75, 90, 120, 144 and 165 Hz. It computes each timestamp from the frame number to avoid cumulative rounding errors.
 
 Input tests cover short taps, held controls, a disconnect followed by a reconnect between ticks, and brief focus loss. A 250 ms interval runs 15 ticks. A longer gap clears pending input and pauses a live battle, while the demo advances one tick.
 
+The [animation tests](../cmd/space-gophers/animation_test.go) check that a two-tick catch-up produces one game-over redraw and one loss sound. The demo must stop at wave two with 2,750 points after one launch update and 1,882 gameplay ticks at 30, 60 and 120 Hz.
+
 Turbo Graphics v0.10.0 added `graphicstest.NewFixed`, which runs the same scheduler as `Canvas.AnimateFixed` without opening a window. Each call to `Frame` supplies a timestamp and a `graphicstest.Sample` containing the held controls. The benchmarks reuse the driver with `Reset(start)`, which primes the clock with neutral input. They reset the game state separately. To repeat the timing samples, run
 
 ```sh
-go test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+go test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks|AnimationRedraw|DemoClearsWave)' -bench '^Benchmark(SimulationClock|ClockReplay)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
 ```
 
 `BenchmarkSimulationClock` starts each operation on the idle title screen with a reset clock and skips drawing. The original v0.6.0 benchmark received already mapped game controls. The v0.8.0 measurement also includes resetting the input filter, processing raw input and dispatching the game's callbacks. These timings describe different amounts of work.
@@ -118,7 +128,7 @@ make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github
 make compare-graphics GRAPHICS=../turbo-graphics
 ```
 
-The [comparison script](../scripts/compare-graphics.sh) uses Bash and temporary Go module files with `GOWORK=off`. It leaves the game's dependency files alone. Both builds must pass both pixel checks before timing starts. A mismatch stops the run and reports the frame and expected and actual hashes.
+The [comparison script](../scripts/compare-graphics.sh) uses Bash and temporary Go module files with `GOWORK=off`. It leaves the game's dependency files alone. Both builds must pass all pixel checks before timing starts. A replay mismatch stops the run and reports the frame and expected and actual hashes.
 
 By default the script runs six pairs, alternating which build goes first. Each build runs the benchmarks that use the public graphics API at 450 ms per sample and a separate `BenchmarkGameplay` sample of exactly 1,882 updates. The fixed run gives both builds the same sequence of game states. The summary compares median ns/op. Negative changes mean less time. Check the spread across rounds before interpreting small differences.
 
@@ -236,10 +246,11 @@ The library upgrade accounted for the improvement in cycle time. On v0.4.0, draw
 
 ### Pixel references
 
-Both tests read the 960×720 canvas with `GetPixel` and hash row-major RGBA bytes using SHA-256. The reference files are independent of local benchmark output.
+The scene and replay tests read the 960×720 canvas with `GetPixel` and hash row-major RGBA bytes using SHA-256. The reference files are independent of local benchmark output.
 
 - [TestFullReplay](../cmd/space-gophers/replay_test.go) checks [2,074 hashes](../cmd/space-gophers/testdata/replay_hashes.txt) from the original sprite comparison. Frames `game 0` through `game 1881` cover every first-wave tick, starting before the first pilot input. Frames `cases 0` through `cases 191` exercise all four life counts across 48 exhaust ticks, both ship palettes, clipped sprites and overlapping shots. The case index is `lives * 48 + tick`.
 - [TestRenderHashes](../cmd/space-gophers/render_test.go) checks [11 scenes](../cmd/space-gophers/testdata/render_hashes.txt), including menus, gameplay, a second wave and both bug poses at the canvas edges.
+- [TestScreenTransitions](../cmd/space-gophers/animation_test.go) reaches the title, help, first wave and muted pause screens with both keyboard and controller input. It compares the resulting pixels with the same scene hashes. Separate checks verify that idle pause and game-over frames retain their pixels and that the demo banner switches between MUTE and UNMUTE.
 
 To capture the first failing replay frame, run the following from the project root. Running the same command with `TestRenderHashes` instead saves its 11 scenes and the first 12 seconds of gameplay at 20 frames per second.
 

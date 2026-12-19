@@ -1,7 +1,7 @@
 GO ?= go
 GAME := ./cmd/space-gophers
 
-.PHONY: build run demo test verify-pixels bench bench-clock bench-wave bench-components compare-graphics clean
+.PHONY: build run demo test verify-pixels bench bench-input bench-clock bench-wave bench-components compare-graphics clean
 
 build:
 	$(GO) build -o bin/ $(GAME)
@@ -16,13 +16,16 @@ test:
 	$(GO) test ./...
 
 verify-pixels:
-	$(GO) test -count=1 -v -run '^Test(RenderHashes|FullReplay)$$' $(GAME)
+	$(GO) test -count=1 -v -run '^Test(RenderHashes|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw)$$' $(GAME)
 
 bench:
 	$(GO) test -run '^$$' -bench . -benchmem $(GAME)
 
+bench-input:
+	$(GO) test -run '^Test(Mouse|Gamepad|ScreenTransitions|SimulationClockBufferedInput)' -bench '^BenchmarkReadInput$$' -benchmem -benchtime=450ms $(GAME)
+
 bench-clock:
-	$(GO) test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$$' -benchmem -benchtime=450ms $(GAME)
+	$(GO) test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks|AnimationRedraw|DemoClearsWave)' -bench '^Benchmark(SimulationClock|ClockReplay)$$' -benchmem -benchtime=450ms $(GAME)
 
 bench-wave:
 	$(GO) test -run '^$$' -bench '^BenchmarkFullWave$$' -benchmem -benchtime=3x $(GAME)
