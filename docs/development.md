@@ -4,7 +4,7 @@ All code lives in [cmd/space-gophers](../cmd/space-gophers/). To work in Turbo G
 
 ## From a key press to a frame
 
-1. [main.go](../cmd/space-gophers/main.go) creates a 960×720 Turbo Graphics canvas. Each `Animate` callback samples keyboard, mouse and gamepad input. The clock carries button taps across callbacks until the next 60 Hz simulation tick.
+1. [main.go](../cmd/space-gophers/main.go) creates a 960×720 Turbo Graphics canvas. Each `Animate` callback reads the keyboard, mouse and standard gamepad from one `graphics.Input` snapshot. The game uses `Input.Gamepad()` to map held controls to steering and fire, and presses to one-time actions. The clock carries button taps across callbacks until the next 60 Hz simulation tick.
 2. [game.go](../cmd/space-gophers/game.go) moves the ship and sweeps each shot pixel by pixel. [fleet.go](../cmd/space-gophers/fleet.go) finds the lowest exposed bug in each column and stores each shelter as eight 16-bit rows. The collision check and renderer read the same bits.
 3. [draw.go](../cmd/space-gophers/draw.go) composes the playfield and instruments. [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 playfield to the canvas. Small details use `Pixel`, broader spans use `FillRectangle`, and pulse rings use `Circle`. The canvas retains the picture when the game is paused.
 4. [sky.go](../cmd/space-gophers/sky.go) draws a tilted planet ring in two passes, a scrolling starfield and two mountain ridges. [sprites.go](../cmd/space-gophers/sprites.go) animates the bugs. [title.go](../cmd/space-gophers/title.go) draws the helmet and shaded lettering.
@@ -60,7 +60,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `MustNewSprite()`, introduced in v0.5.0. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `Input.Gamepad()`, introduced in v0.6.0. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-go/graphics)" ROUNDS=1

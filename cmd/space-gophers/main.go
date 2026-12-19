@@ -7,11 +7,12 @@ import (
 	"time"
 
 	"github.com/cliffom/turbo-go/graphics"
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
-const tickTime = time.Second / 60
+const (
+	tickTime = time.Second / 60
+	pauseGap = 250 * time.Millisecond
+)
 
 func main() {
 	autoplay := flag.Bool("demo", false, "play the first wave automatically and exit")
@@ -21,7 +22,7 @@ func main() {
 		log.Fatal(err)
 	}
 	var g game
-	var pad controller
+	var padConnected bool
 	sounds := make(audioQueue, 16)
 	go sounds.run()
 	defer close(sounds)
@@ -30,10 +31,9 @@ func main() {
 	g.draw(p)
 	err = screen.Animate(func(in graphics.Input) bool {
 		now := time.Now()
-		gap := now.Sub(clock.last) > 250*time.Millisecond
 		c := readInput(in)
 		if !clock.autoplay {
-			pad.read(&c, gap)
+			padConnected = c.readGamepad(in.Gamepad(), padConnected, now.Sub(clock.last) > pauseGap)
 		}
 		before, help, muted := g.mode, g.help, g.muted
 		played := clock.advance(now, c, &g, sounds)
@@ -67,7 +67,7 @@ type simulationClock struct {
 func (clock *simulationClock) advance(now time.Time, c controls, g *game, sounds audioQueue) bool {
 	dt := now.Sub(clock.last)
 	clock.last = now
-	if dt > 250*time.Millisecond {
+	if dt > pauseGap {
 		dt = tickTime
 		clock.pending = controls{}
 		if !clock.autoplay && g.mode == playing && !g.help {
@@ -120,38 +120,22 @@ func readInput(in graphics.Input) controls {
 	}
 }
 
-// Gamepad input is the only part of the game that needs Ebitengine directly.
-type controller struct {
-	ids       []ebiten.GamepadID
-	active    ebiten.GamepadID
-	connected bool
-}
-
-func (p *controller) read(c *controls, gap bool) {
-	p.ids = ebiten.AppendGamepadIDs(p.ids[:0])
-	for _, id := range p.ids {
-		if !ebiten.IsStandardGamepadLayoutAvailable(id) {
-			continue
-		}
-		if !p.connected || p.active != id {
-			configureSelectButtons()
-			p.active, p.connected = id, true
-		}
-		axis := ebiten.StandardGamepadAxisValue(id, ebiten.StandardGamepadAxisLeftStickHorizontal)
-		c.left = c.left || axis < -0.35 || ebiten.IsStandardGamepadButtonPressed(id, ebiten.StandardGamepadButtonLeftLeft)
-		c.right = c.right || axis > 0.35 || ebiten.IsStandardGamepadButtonPressed(id, ebiten.StandardGamepadButtonLeftRight)
-		c.fire = c.fire || ebiten.IsStandardGamepadButtonPressed(id, ebiten.StandardGamepadButtonRightBottom)
-		if !gap {
-			pressed := func(b ebiten.StandardGamepadButton) bool { return inpututil.IsStandardGamepadButtonJustPressed(id, b) }
-			c.pulse = c.pulse || pressed(ebiten.StandardGamepadButtonRightRight)
-			c.start = c.start || pressed(ebiten.StandardGamepadButtonCenterRight)
-			c.help = c.help || pressed(ebiten.StandardGamepadButtonCenterLeft)
-			c.mute = c.mute || pressed(ebiten.StandardGamepadButtonRightLeft)
-		}
-		return
+// Merge gamepad bindings with keyboard and mouse input. Remember the connection
+// across callbacks so unplugging the pad sends a single pause request.
+func (c *controls) readGamepad(pad graphics.Gamepad, wasConnected, gap bool) bool {
+	if !pad.Connected() {
+		c.disconnected = wasConnected
+		return false
 	}
-	if p.connected {
-		c.disconnected = true
+	x, _ := pad.LeftStick()
+	c.left = c.left || x < -0.35 || pad.Down(graphics.ButtonDPadLeft)
+	c.right = c.right || x > 0.35 || pad.Down(graphics.ButtonDPadRight)
+	c.fire = c.fire || pad.Down(graphics.ButtonSouth)
+	if !gap {
+		c.pulse = c.pulse || pad.Pressed(graphics.ButtonEast)
+		c.start = c.start || pad.Pressed(graphics.ButtonStart)
+		c.help = c.help || pad.Pressed(graphics.ButtonBack)
+		c.mute = c.mute || pad.Pressed(graphics.ButtonWest)
 	}
-	p.connected = false
+	return true
 }

@@ -15,7 +15,9 @@ Stop the bugs before they reach your ship. Each time the formation reaches an ed
 
 You can also hold the left mouse button to steer toward the pointer and fire. Right-click to use your pulse. Opening help freezes the action. A long gap between frames, such as switching away from the game, pauses a live battle.
 
-On macOS, the game asks the system to send Back / Select presses immediately. This can disable system shortcuts tied to that button while you play.
+The first standard controller keeps control until it disconnects. Unplugging it during a battle pauses the game. When connecting a controller or returning to the window, release held buttons and center the sticks before using them again.
+
+On macOS, Turbo Graphics asks the system to send Back / Select presses immediately. This can disable system shortcuts tied to that button while you play.
 
 ## Surviving a wave
 

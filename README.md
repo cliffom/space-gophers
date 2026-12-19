@@ -26,7 +26,7 @@ At startup, the game draws the [ringed planets and moons](cmd/space-gophers/sky.
 
 The [mountain ridges](docs/development.md#scrolling-mountains) share a canvas that the game redraws when either ridge scrolls or the palette changes. Each [shelter](docs/development.md#drawing-text-and-shelters) has its own canvas so a hit only requires rebuilding the damaged shelter. `DrawCanvas()` draws these canvases directly onto the screen without allocating new sprites.
 
-Turbo Graphics also supplies the canvas, animation loop, keyboard and mouse. Ebitengine supplies standard gamepad input, and Oto plays synthesized sound effects.
+Turbo Graphics supplies the canvas, animation loop and keyboard, mouse and gamepad input. Oto plays synthesized sound effects.
 
 [Controls, rules and scoring](docs/gameplay.md) · [Rendering, regression tests and benchmarks](docs/development.md)
 

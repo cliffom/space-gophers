@@ -3,6 +3,8 @@ package main
 import (
 	"testing"
 	"time"
+
+	"github.com/cliffom/turbo-go/graphics"
 )
 
 func startGame() game {
@@ -30,6 +32,24 @@ func TestPauseAndHelp(t *testing.T) {
 	g.update(controls{disconnected: true})
 	if g.mode != paused {
 		t.Fatal("disconnect did not pause")
+	}
+}
+
+func TestGamepadDisconnectBetweenTicks(t *testing.T) {
+	g := startGame()
+	now := time.Unix(1, 0)
+	clock := simulationClock{last: now}
+	var pad graphics.Gamepad // Disconnected.
+	var c controls
+	connected := c.readGamepad(pad, true, false)
+	clock.advance(now.Add(tickTime/2), c, &g, nil)
+	c = controls{right: true, fire: true}
+	if c.readGamepad(pad, connected, false) || c != (controls{right: true, fire: true}) {
+		t.Fatal("repeated disconnect or lost keyboard input")
+	}
+	clock.advance(now.Add(tickTime), c, &g, nil)
+	if g.mode != paused || g.tick != 0 {
+		t.Fatal("lost disconnect before the next tick")
 	}
 }
 
