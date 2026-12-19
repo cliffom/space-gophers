@@ -1,6 +1,6 @@
 package main
 
-import "github.com/cliffom/turbo-go/graphics"
+import graphics "github.com/cliffom/turbo-graphics"
 
 type color = graphics.Color
 

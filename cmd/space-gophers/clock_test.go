@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cliffom/turbo-go/graphics"
+	graphics "github.com/cliffom/turbo-graphics"
 )
 
 // Include the starting instant, then three seconds of display callbacks.

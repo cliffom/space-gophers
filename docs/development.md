@@ -94,11 +94,11 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `Canvas.AnimateFixed()`, introduced in v0.8.0. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both builds must use the standalone `github.com/cliffom/turbo-graphics` module. To compare against an older `github.com/cliffom/turbo-go/graphics` release, build the game revision that used that import path separately. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
-make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-go/graphics)" ROUNDS=1
-make compare-graphics GRAPHICS=../turbo-golang/graphics
+make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-graphics)" ROUNDS=1
+make compare-graphics GRAPHICS=../turbo-graphics
 ```
 
 The [comparison script](../scripts/compare-graphics.sh) uses Bash and temporary Go module files with `GOWORK=off`. It leaves the game's dependency files alone. Both builds must pass both pixel checks before timing starts. A mismatch stops the run and reports the frame and expected and actual hashes.

@@ -3,7 +3,7 @@ package main
 import (
 	"math"
 
-	"github.com/cliffom/turbo-go/graphics"
+	graphics "github.com/cliffom/turbo-graphics"
 )
 
 // Wide, bevelled lettering for the marquee, separate from the HUD font.

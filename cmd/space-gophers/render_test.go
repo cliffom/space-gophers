@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cliffom/turbo-go/graphics"
+	graphics "github.com/cliffom/turbo-graphics"
 )
 
 var updateHashes = flag.Bool("update-render-hashes", false, "replace the reference hashes after reviewing the captured frames")

@@ -1,6 +1,6 @@
 package main
 
-import "github.com/cliffom/turbo-go/graphics"
+import graphics "github.com/cliffom/turbo-graphics"
 
 // The four swarms share an eye and rim palette, with a different shell,
 // silhouette and animated appendages for each row.

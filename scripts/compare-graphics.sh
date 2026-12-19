@@ -4,7 +4,7 @@ set -euo pipefail
 export GOWORK=off LC_ALL=C
 GO=${GO:-go}
 rounds=${ROUNDS:-6}
-module=github.com/cliffom/turbo-go/graphics
+module=github.com/cliffom/turbo-graphics
 if [[ -z ${GRAPHICS:-} || ! $rounds =~ ^[1-9][0-9]*$ ]]; then
     echo 'Usage: make compare-graphics GRAPHICS=<version or graphics directory> [ROUNDS=6]' >&2
     exit 2

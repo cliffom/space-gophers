@@ -1,6 +1,6 @@
 # Space Gophers
 
-Fly a gopher through a bug invasion in this fixed-screen arcade shooter written in Go. Like [Gotris](https://github.com/cliffom/gotris), it doubles as a playable demo of [Turbo Graphics](https://github.com/cliffom/turbo-go#first-drawing).
+Fly a gopher through a bug invasion in this fixed-screen arcade shooter written in Go. Like [Gotris](https://github.com/cliffom/gotris), it doubles as a playable demo of [Turbo Graphics](https://github.com/cliffom/turbo-graphics#first-drawing).
 
 [![Space Gophers title screen with a gopher pilot above a mountain range](docs/images/space-gophers.png)](docs/gameplay.md)
 
@@ -43,5 +43,5 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |
 | `make bench-wave` | Measure [a full wave](docs/development.md#full-wave-allocations) with fresh and reused shot and explosion slices |
 | `make bench-components` | Measure individual [drawing components](docs/development.md#checking-a-turbo-graphics-upgrade), including mountain reuse and refreshes |
-| `make compare-graphics GRAPHICS=../turbo-golang/graphics` | [Compare the pinned library with a local checkout or release](docs/development.md#checking-a-turbo-graphics-upgrade) |
+| `make compare-graphics GRAPHICS=../turbo-graphics` | [Compare the pinned library with a local checkout or release](docs/development.md#checking-a-turbo-graphics-upgrade) |
 | `make clean` | Remove the compiled game from `bin/` |

@@ -3,7 +3,7 @@ package main
 import (
 	"math"
 
-	"github.com/cliffom/turbo-go/graphics"
+	graphics "github.com/cliffom/turbo-graphics"
 )
 
 type landscape struct {

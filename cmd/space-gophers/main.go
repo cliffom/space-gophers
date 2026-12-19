@@ -5,7 +5,7 @@ import (
 	"flag"
 	"log"
 
-	"github.com/cliffom/turbo-go/graphics"
+	graphics "github.com/cliffom/turbo-graphics"
 )
 
 const updateRate = 60
