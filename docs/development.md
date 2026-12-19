@@ -22,6 +22,38 @@ go test -run '^$' -bench . -benchmem ./cmd/space-gophers
 
 The gameplay benchmark measures one simulation tick and a full redraw, cycling through the first wave. The title benchmark draws the animated marquee. All benchmarks exclude window presentation, input polling and audio playback.
 
+### Simulation clock
+
+Run `make bench-clock` to check the 60 Hz clock and measure the baseline for [Turbo Go #243](https://github.com/cliffom/turbo-go/issues/243). The [clock tests](../cmd/space-gophers/clock_test.go) use synthetic timestamps without sleeps. Each timestamp comes from the frame number and display rate so rounding a frame interval to whole nanoseconds cannot accumulate over the run.
+
+The cadence test checks the tick count, whether a redraw is due and how much of a 180-tick pulse remains at **every callback** at 30, 60, 75, 90, 120, 144 and 165 Hz. Checking only the final tick count can miss a skipped frame followed by two updates. The input and gap tests cover short taps, held controls, a disconnect between ticks and recovery after an interruption. A 250 ms interval runs 15 ticks. A longer gap clears pending input and pauses a live battle, while the demo advances one tick.
+
+To repeat the six-sample baseline before and after the `AnimateFixed` conversion, run this command on each revision.
+
+```sh
+go test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+```
+
+`BenchmarkSimulationClock` starts each operation with a fresh clock and uses the title screen to keep game work small. Timing includes any due calls to `game.update` and skips drawing.
+
+| Case | Work per operation | Median |
+| --- | --- | ---: |
+| `Early` | Half a tick elapsed, no update | 10.86 ns |
+| `OneTick` | One update | 16.53 ns |
+| `CatchUp` | Three updates in one callback | 26.81 ns |
+| `LongGap` | One update after a one-second gap | 16.76 ns |
+| `BufferedTap` | Two callbacks, a fire tap and one update | 25.94 ns |
+
+`BenchmarkClockReplay` starts from a fresh wave with warmed shot and explosion slices. One operation plays three simulated seconds using the demo pilot. `Updates` includes scheduling and simulation. `WithDraw` also calls `game.draw` once per callback with due updates, excluding the initial paint and demo banner.
+
+| Display rate | Callbacks | Ticks | Draws with rendering | Updates | WithDraw |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30 Hz | 90 | 180 | 90 | 20.56 µs | 9.23 ms |
+| 60 Hz | 180 | 180 | 180 | 21.04 µs | 17.86 ms |
+| 120 Hz | 360 | 180 | 180 | 22.91 µs | 18.16 ms |
+
+Both tables show medians on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.6.0. All six samples of every case measured **0 B and 0 allocations per operation**. These offscreen timings measure processing cost. Use a windowed replay to assess display pacing and input latency.
+
 ### Full-wave allocations
 
 Run `make bench-wave` to measure all 1,882 updates and redraws as one operation. Go reports whole allocations per operation, so a per-tick benchmark can round occasional allocations down to zero. Each variant runs three waves and reports time, bytes and allocations per wave.
