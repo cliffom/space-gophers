@@ -26,7 +26,7 @@ At startup, the game draws the [ringed planets and moons](cmd/space-gophers/sky.
 
 The [mountain ridges](docs/development.md#scrolling-mountains) share a canvas that the game redraws when either ridge scrolls or the palette changes. Each [shelter](docs/development.md#drawing-text-and-shelters) has its own canvas so a hit only requires rebuilding the damaged shelter. `DrawCanvas()` draws these canvases directly onto the screen without allocating new sprites.
 
-Turbo Graphics supplies the canvas, animation loop and keyboard, mouse and gamepad input. Oto plays synthesized sound effects.
+Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per second with `Canvas.AnimateFixed()`. It buffers keyboard, mouse and gamepad taps between ticks and requests one draw after each batch of updates. Oto plays synthesized sound effects.
 
 [Controls, rules and scoring](docs/gameplay.md) · [Rendering, regression tests and benchmarks](docs/development.md)
 
@@ -37,7 +37,7 @@ Turbo Graphics supplies the canvas, animation loop and keyboard, mouse and gamep
 | `make` | Build the game in `bin/` |
 | `make run` | Play from source |
 | `make demo` | Watch the first wave with sound |
-| `make test` | Run gameplay and rendering tests |
+| `make test` | Run gameplay, rendering and fixed-rate timing tests |
 | `make verify-pixels` | Recheck the 2,074-frame replay and 11 reference scenes without the test cache |
 | `make bench` | Measure frame time and allocations offscreen |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |

@@ -24,7 +24,7 @@ const (
 type controls struct {
 	left, right, fire, pulse bool
 	start, pause, help, mute bool
-	mouse, disconnected      bool
+	mouse, suspend           bool
 	target                   int
 }
 
@@ -104,7 +104,7 @@ func (g *game) update(c controls) {
 		}
 		return
 	}
-	if c.pause || c.start || c.disconnected {
+	if c.pause || c.start || c.suspend {
 		g.mode = paused
 		return
 	}

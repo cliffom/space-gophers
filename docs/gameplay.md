@@ -13,7 +13,7 @@ Stop the bugs before they reach your ship. Each time the formation reaches an ed
 | Mute or unmute | M | Left face button |
 | Quit | Esc | Close the window |
 
-You can also hold the left mouse button to steer toward the pointer and fire. Right-click to use your pulse. Opening help freezes the action. A long gap between frames, such as switching away from the game, pauses a live battle.
+You can also hold the left mouse button to steer toward the pointer and fire. Right-click to use your pulse. Opening help freezes the action. Switching away from the window, even briefly, or a gap longer than 250 ms between frames pauses a live battle. Release any held controls before resuming.
 
 The first standard controller keeps control until it disconnects. Unplugging it during a battle pauses the game. When connecting a controller or returning to the window, release held buttons and center the sticks before using them again.
 

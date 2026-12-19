@@ -2,7 +2,6 @@ package main
 
 import (
 	"testing"
-	"time"
 
 	"github.com/cliffom/turbo-go/graphics"
 )
@@ -17,7 +16,7 @@ func TestPauseAndHelp(t *testing.T) {
 	g := startGame()
 	g.update(controls{fire: true})
 	g.update(controls{pause: true})
-	g.update(controls{disconnected: true})
+	g.update(controls{suspend: true})
 	g.update(controls{help: true})
 	g.update(controls{mute: true, right: true})
 	g.update(controls{start: true})
@@ -29,51 +28,9 @@ func TestPauseAndHelp(t *testing.T) {
 	if g.tick != 2 || g.x != width/2+3 {
 		t.Fatal("did not resume")
 	}
-	g.update(controls{disconnected: true})
+	g.update(controls{suspend: true})
 	if g.mode != paused {
 		t.Fatal("disconnect did not pause")
-	}
-}
-
-func TestGamepadDisconnectBetweenTicks(t *testing.T) {
-	g := startGame()
-	now := time.Unix(1, 0)
-	clock := simulationClock{last: now}
-	var pad graphics.Gamepad // Disconnected.
-	var c controls
-	connected := c.readGamepad(pad, true, false)
-	clock.advance(now.Add(tickTime/2), c, &g, nil)
-	c = controls{right: true, fire: true}
-	if c.readGamepad(pad, connected, false) || c != (controls{right: true, fire: true}) {
-		t.Fatal("repeated disconnect or lost keyboard input")
-	}
-	clock.advance(now.Add(tickTime), c, &g, nil)
-	if g.mode != paused || g.tick != 0 {
-		t.Fatal("lost disconnect before the next tick")
-	}
-}
-
-func TestSimulationClock(t *testing.T) {
-	var clock simulationClock
-	var g game
-	now := time.Unix(1, 0)
-	clock.advance(now, controls{start: true}, &g, nil)
-	if clock.advance(now.Add(tickTime/2), controls{fire: true}, &g, nil) {
-		t.Fatal("advanced early")
-	}
-	clock.advance(now.Add(tickTime), controls{}, &g, nil)
-	if len(g.shots) != 1 {
-		t.Fatal("lost short fire tap")
-	}
-	clock.advance(now.Add(tickTime*4), controls{left: true, mute: true}, &g, nil)
-	if g.tick != 4 || g.x != width/2-9 || !g.muted {
-		t.Fatal("expected three ticks and one mute event")
-	}
-	clock.advance(now.Add(tickTime*5), controls{mute: true}, &g, nil)
-	clock.advance(now.Add(tickTime*5+1), controls{pause: true}, &g, nil)
-	clock.advance(now.Add(time.Second), controls{start: true}, &g, nil)
-	if g.mode != paused || g.tick != 5 {
-		t.Fatal("long gap did not pause safely")
 	}
 }
 
@@ -205,14 +162,38 @@ func TestFormation(t *testing.T) {
 	}
 }
 
-func TestDemoClearsWave(t *testing.T) {
-	var g game
-	clock := simulationClock{autoplay: true}
-	now := time.Unix(1, 0)
-	for i := 0; i < 2400 && g.wave < 2; i++ {
-		clock.advance(now, controls{}, &g, nil)
-		now = now.Add(tickTime)
+func TestAnimationRedraw(t *testing.T) {
+	a := animation{game: startGame(), pen: testScreen(t), sounds: make(audioQueue, 2)}
+	a.game.lives = 1
+	a.game.shots = []shot{{x: a.game.x, y: shipY - 9, dy: 2}}
+	// The first tick ends the game. The second is idle, before the same draw.
+	a.update(graphics.Input{})
+	a.update(graphics.Input{})
+	if a.game.mode != gameOver || !a.redraw || len(a.sounds) != 1 || <-a.sounds != loss {
+		t.Fatal("lost the game-over frame or sound during catch-up")
 	}
+	a.draw()
+	if a.redraw {
+		t.Fatal("draw did not consume the pending frame")
+	}
+	a.update(graphics.Input{})
+	if a.redraw {
+		t.Fatal("unchanged game-over screen requested a redraw")
+	}
+}
+
+func TestDemoClearsWave(t *testing.T) {
+	a := animation{autoplay: true}
+	for i := 0; i < waveFrames; i++ {
+		if !a.update(graphics.Input{}) {
+			t.Fatalf("demo exited early at update %d", i+1)
+		}
+	}
+	// One update launches the game before the first wave starts.
+	if a.update(graphics.Input{}) {
+		t.Fatal("demo continued into wave two")
+	}
+	g := &a.game
 	if g.wave != 2 || g.score != 2750 || g.fleet.remaining != rows*cols || g.covers[0] != newShelter() {
 		t.Fatalf("wave %d score %d bugs %d", g.wave, g.score, g.fleet.remaining)
 	}

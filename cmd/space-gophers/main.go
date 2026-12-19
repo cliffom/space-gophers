@@ -4,15 +4,11 @@ package main
 import (
 	"flag"
 	"log"
-	"time"
 
 	"github.com/cliffom/turbo-go/graphics"
 )
 
-const (
-	tickTime = time.Second / 60
-	pauseGap = 250 * time.Millisecond
-)
+const updateRate = 60
 
 func main() {
 	autoplay := flag.Bool("demo", false, "play the first wave automatically and exit")
@@ -21,121 +17,75 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	var g game
-	var padConnected bool
-	sounds := make(audioQueue, 16)
-	go sounds.run()
-	defer close(sounds)
-	clock := simulationClock{autoplay: *autoplay}
-	p := newPen(screen)
-	g.draw(p)
-	err = screen.Animate(func(in graphics.Input) bool {
-		now := time.Now()
-		c := readInput(in)
-		if !clock.autoplay {
-			padConnected = c.readGamepad(in.Gamepad(), padConnected, now.Sub(clock.last) > pauseGap)
-		}
-		before, help, muted := g.mode, g.help, g.muted
-		played := clock.advance(now, c, &g, sounds)
-		if clock.autoplay && (g.wave > 1 || g.mode == gameOver) {
-			return false
-		}
-		if played && (before != g.mode || help != g.help || muted != g.muted ||
-			!g.help && g.mode != paused && g.mode != gameOver) {
-			g.draw(p)
-			if clock.autoplay {
-				p.box(242, 330, 238, 30, ink)
-				p.text(366, 341, 2, "DEMO     M  "+soundAction(g.muted)+"     ESC  QUIT", lilac)
-			}
-		}
-		return true
-	})
-	if err != nil {
+	a := animation{pen: newPen(screen), sounds: make(audioQueue, 16), autoplay: *autoplay}
+	go a.sounds.run()
+	defer close(a.sounds)
+
+	a.game.draw(a.pen)
+	if err := screen.AnimateFixed(updateRate, a.update, a.draw, graphics.WindowOptions{}); err != nil {
 		log.Fatal(err)
 	}
 }
 
-// Keep short taps between simulation ticks on high refresh rate displays.
-// A long gap (e.g. loss of focus) never produces a burst of catch-up ticks.
-type simulationClock struct {
-	last     time.Time
-	elapsed  time.Duration
-	pending  controls
-	autoplay bool
+type animation struct {
+	game             game
+	pen              pen
+	sounds           audioQueue
+	autoplay, redraw bool
 }
 
-func (clock *simulationClock) advance(now time.Time, c controls, g *game, sounds audioQueue) bool {
-	dt := now.Sub(clock.last)
-	clock.last = now
-	if dt > pauseGap {
-		dt = tickTime
-		clock.pending = controls{}
-		if !clock.autoplay && g.mode == playing && !g.help {
-			c = controls{pause: true}
-		}
+func (a *animation) update(in graphics.Input) bool {
+	g := &a.game
+	var c controls
+	if a.autoplay {
+		c = demo(g)
+		c.start = g.mode == title
+		c.mute = in.KeyPressed(graphics.KeyM)
+	} else {
+		c = readInput(in)
 	}
-	clock.elapsed += dt
-	p := clock.pending
-	p.start = p.start || c.start
-	p.disconnected = p.disconnected || c.disconnected
-	p.help = p.help || c.help
-	p.mute = p.mute || c.mute
-	p.pause = p.pause || c.pause
-	p.pulse = p.pulse || c.pulse
-	p.fire = p.fire || c.fire
-	p.left, p.right, p.mouse, p.target = c.left, c.right, c.mouse, c.target
-	if clock.elapsed < tickTime {
-		clock.pending = p
-		return false
+	mode, help, muted := g.mode, g.help, g.muted
+	g.update(c)
+	a.sounds.play(g, c.mute)
+
+	// Several ticks can precede one draw. Keep changes from earlier ticks
+	// even if the final tick is on a static screen.
+	a.redraw = a.redraw || mode != g.mode || help != g.help || muted != g.muted ||
+		!g.help && g.mode != paused && g.mode != gameOver
+	return !a.autoplay || g.wave <= 1 && g.mode != gameOver
+}
+
+func (a *animation) draw() {
+	if !a.redraw {
+		return
 	}
-	clock.pending = controls{}
-	for clock.elapsed >= tickTime {
-		clock.elapsed -= tickTime
-		if clock.autoplay {
-			mute := p.mute
-			p = demo(g)
-			p.start = g.mode == title
-			p.mute = mute
-		}
-		g.update(p)
-		sounds.play(g, p.mute)
-		p = controls{left: c.left, right: c.right, fire: c.fire, mouse: c.mouse, target: c.target}
+	a.redraw = false
+	a.game.draw(a.pen)
+	if a.autoplay {
+		a.pen.box(242, 330, 238, 30, ink)
+		a.pen.text(366, 341, 2, "DEMO     M  "+soundAction(a.game.muted)+"     ESC  QUIT", lilac)
 	}
-	return true
 }
 
 func readInput(in graphics.Input) controls {
 	x, _, inside := in.MousePosition()
 	mouse := inside && (in.MouseDown(graphics.MouseLeft) || in.MousePressed(graphics.MouseLeft))
+	pad := in.Gamepad()
+	axis, _ := pad.LeftStick()
 	return controls{
-		left:  in.KeyDown(graphics.KeyLeft) || in.KeyDown(graphics.KeyA),
-		right: in.KeyDown(graphics.KeyRight) || in.KeyDown(graphics.KeyD),
-		fire:  in.KeyDown(graphics.KeySpace) || in.KeyPressed(graphics.KeySpace) || mouse,
-		pulse: in.KeyPressed(graphics.KeyShiftLeft) || in.KeyPressed(graphics.KeyShiftRight) || inside && in.MousePressed(graphics.MouseRight),
-		start: in.KeyPressed(graphics.KeyEnter),
-		pause: in.KeyPressed(graphics.KeyP),
-		help:  in.KeyPressed(graphics.KeyH),
-		mute:  in.KeyPressed(graphics.KeyM),
-		mouse: mouse, target: x / scale,
+		left: in.KeyDown(graphics.KeyLeft) || in.KeyDown(graphics.KeyA) ||
+			pad.Down(graphics.ButtonDPadLeft) || axis < -0.35,
+		right: in.KeyDown(graphics.KeyRight) || in.KeyDown(graphics.KeyD) ||
+			pad.Down(graphics.ButtonDPadRight) || axis > 0.35,
+		fire: in.KeyDown(graphics.KeySpace) || in.KeyPressed(graphics.KeySpace) ||
+			pad.Down(graphics.ButtonSouth) || pad.Pressed(graphics.ButtonSouth) || mouse,
+		pulse: in.KeyPressed(graphics.KeyShiftLeft) || in.KeyPressed(graphics.KeyShiftRight) ||
+			pad.Pressed(graphics.ButtonEast) || inside && in.MousePressed(graphics.MouseRight),
+		start:   in.KeyPressed(graphics.KeyEnter) || pad.Pressed(graphics.ButtonStart),
+		pause:   in.KeyPressed(graphics.KeyP),
+		help:    in.KeyPressed(graphics.KeyH) || pad.Pressed(graphics.ButtonBack),
+		mute:    in.KeyPressed(graphics.KeyM) || pad.Pressed(graphics.ButtonWest),
+		suspend: in.Interrupted() || pad.Disconnected(),
+		mouse:   mouse, target: x / scale,
 	}
-}
-
-// Merge gamepad bindings with keyboard and mouse input. Remember the connection
-// across callbacks so unplugging the pad sends a single pause request.
-func (c *controls) readGamepad(pad graphics.Gamepad, wasConnected, gap bool) bool {
-	if !pad.Connected() {
-		c.disconnected = wasConnected
-		return false
-	}
-	x, _ := pad.LeftStick()
-	c.left = c.left || x < -0.35 || pad.Down(graphics.ButtonDPadLeft)
-	c.right = c.right || x > 0.35 || pad.Down(graphics.ButtonDPadRight)
-	c.fire = c.fire || pad.Down(graphics.ButtonSouth)
-	if !gap {
-		c.pulse = c.pulse || pad.Pressed(graphics.ButtonEast)
-		c.start = c.start || pad.Pressed(graphics.ButtonStart)
-		c.help = c.help || pad.Pressed(graphics.ButtonBack)
-		c.mute = c.mute || pad.Pressed(graphics.ButtonWest)
-	}
-	return true
 }

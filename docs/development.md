@@ -4,7 +4,7 @@ All code lives in [cmd/space-gophers](../cmd/space-gophers/). To work in Turbo G
 
 ## From a key press to a frame
 
-1. [main.go](../cmd/space-gophers/main.go) creates a 960×720 Turbo Graphics canvas. Each `Animate` callback reads the keyboard, mouse and standard gamepad from one `graphics.Input` snapshot. The game uses `Input.Gamepad()` to map held controls to steering and fire, and presses to one-time actions. The clock carries button taps across callbacks until the next 60 Hz simulation tick.
+1. [main.go](../cmd/space-gophers/main.go) creates a 960×720 Turbo Graphics canvas. It paints the title before calling `AnimateFixed` at 60 Hz. Turbo Graphics buffers taps between ticks and reports held controls on each update. The game plays sounds per tick and draws once per batch, retaining an unchanged pause, help or game-over screen. `Input.Interrupted()` and `Gamepad.Disconnected()` pause an active battle.
 2. [game.go](../cmd/space-gophers/game.go) moves the ship and sweeps each shot pixel by pixel. [fleet.go](../cmd/space-gophers/fleet.go) finds the lowest exposed bug in each column and stores each shelter as eight 16-bit rows. The collision check and renderer read the same bits.
 3. [draw.go](../cmd/space-gophers/draw.go) composes the playfield and instruments. [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 playfield to the canvas. Small details use `Pixel`, broader spans use `FillRectangle`, and pulse rings use `Circle`. The canvas retains the picture when the game is paused.
 4. [sky.go](../cmd/space-gophers/sky.go) draws a tilted planet ring in two passes, a scrolling starfield and two mountain ridges. [sprites.go](../cmd/space-gophers/sprites.go) animates the bugs. [title.go](../cmd/space-gophers/title.go) draws the helmet and shaded lettering.
@@ -15,44 +15,46 @@ All code lives in [cmd/space-gophers](../cmd/space-gophers/). To work in Turbo G
 ## Verification
 
 ```sh
-go test ./...
+make test
 go vet ./...
-go test -run '^$' -bench . -benchmem ./cmd/space-gophers
+make bench
 ```
 
 The gameplay benchmark measures one simulation tick and a full redraw, cycling through the first wave. The title benchmark draws the animated marquee. All benchmarks exclude window presentation, input polling and audio playback.
 
 ### Simulation clock
 
-Run `make bench-clock` to check the 60 Hz clock and measure the baseline for [Turbo Go #243](https://github.com/cliffom/turbo-go/issues/243). The [clock tests](../cmd/space-gophers/clock_test.go) use synthetic timestamps without sleeps. Each timestamp comes from the frame number and display rate so rounding a frame interval to whole nanoseconds cannot accumulate over the run.
+Run `make bench-clock` to check the 60 Hz simulation and measure [Turbo Go #243](https://github.com/cliffom/turbo-go/issues/243). The [clock tests](../cmd/space-gophers/clock_test.go) feed synthetic timestamps and input to the same scheduler used by `AnimateFixed`. The cadence test checks the tick count, draw count and remaining pulse time at every callback at 30, 60, 75, 90, 120, 144 and 165 Hz. It computes each timestamp from the frame number to avoid cumulative rounding errors.
 
-The cadence test checks the tick count, whether a redraw is due and how much of a 180-tick pulse remains at **every callback** at 30, 60, 75, 90, 120, 144 and 165 Hz. Checking only the final tick count can miss a skipped frame followed by two updates. The input and gap tests cover short taps, held controls, a disconnect between ticks and recovery after an interruption. A 250 ms interval runs 15 ticks. A longer gap clears pending input and pauses a live battle, while the demo advances one tick.
+Input tests cover short taps, held controls, a disconnect followed by a reconnect between ticks, and brief focus loss. A 250 ms interval runs 15 ticks. A longer gap clears pending input and pauses a live battle, while the demo advances one tick.
 
-To repeat the six-sample baseline before and after the `AnimateFixed` conversion, run this command on each revision.
+Turbo Graphics exposes its fixed clock only through a native window. [The test script](../scripts/test-clock.sh) copies the pinned graphics sources into a temporary module and adds a [test driver](../scripts/testdata/clock.go) that supplies time and raw input to the library's internal `window.advance`. Only this driver depends on private library details. Check it if a future release changes those internals. The game, module cache and normal `go test ./...` build use the unmodified library. Run `make test` to include the extra clock tests, or repeat the timing samples with the following command.
 
 ```sh
-go test -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+bash scripts/test-clock.sh -run '^Test(SimulationClock|GamepadDisconnectBetweenTicks)' -bench '^Benchmark(SimulationClock|ClockReplay)$' -benchmem -benchtime=450ms -count=6
 ```
 
-`BenchmarkSimulationClock` starts each operation with a fresh clock and uses the title screen to keep game work small. Timing includes any due calls to `game.update` and skips drawing.
+`BenchmarkSimulationClock` starts each operation on the idle title screen with a reset clock and skips drawing. The original v0.6.0 benchmark received already mapped game controls. The v0.8.0 measurement also includes resetting the input filter, processing raw input and dispatching the game's callbacks. These timings describe different amounts of work.
 
-| Case | Work per operation | Median |
-| --- | --- | ---: |
-| `Early` | Half a tick elapsed, no update | 10.86 ns |
-| `OneTick` | One update | 16.53 ns |
-| `CatchUp` | Three updates in one callback | 26.81 ns |
-| `LongGap` | One update after a one-second gap | 16.76 ns |
-| `BufferedTap` | Two callbacks, a fire tap and one update | 25.94 ns |
+| Case | Work per operation | v0.6.0 local clock | v0.8.0 with input |
+| --- | --- | ---: | ---: |
+| `Early` | Half a tick elapsed, no update | 11.17 ns | 53.82 ns |
+| `OneTick` | One update | 16.76 ns | 87.17 ns |
+| `CatchUp` | Three updates in one callback | 27.05 ns | 142.40 ns |
+| `LongGap` | One update after a one-second gap | 17.00 ns | 86.84 ns |
+| `BufferedTap` | Two callbacks, a fire tap and one update | 26.17 ns | 134.25 ns |
 
-`BenchmarkClockReplay` starts from a fresh wave with warmed shot and explosion slices. One operation plays three simulated seconds using the demo pilot. `Updates` includes scheduling and simulation. `WithDraw` also calls `game.draw` once per callback with due updates, excluding the initial paint and demo banner.
+`BenchmarkClockReplay` starts from a fresh wave with warmed shot and explosion slices. One operation plays three simulated seconds using the demo pilot. `Updates` measures scheduling and simulation. `WithDraw` also calls `game.draw` once per batch, excluding the initial paint and demo banner.
 
-| Display rate | Callbacks | Ticks | Draws with rendering | Updates | WithDraw |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 30 Hz | 90 | 180 | 90 | 20.56 µs | 9.23 ms |
-| 60 Hz | 180 | 180 | 180 | 21.04 µs | 17.86 ms |
-| 120 Hz | 360 | 180 | 180 | 22.91 µs | 18.16 ms |
+For a like-for-like replay, a temporary v0.6.0 build passed neutral samples through its own `window.advance`, `readInput` and local clock. The v0.8.0 build used the driver above. Both processed 180 ticks.
 
-Both tables show medians on an Apple M4 Max with Go 1.27.5 and Turbo Graphics v0.6.0. All six samples of every case measured **0 B and 0 allocations per operation**. These offscreen timings measure processing cost. Use a windowed replay to assess display pacing and input latency.
+| Display rate | Callbacks | Draws | v0.6.0 updates | v0.8.0 updates | v0.6.0 with draw | v0.8.0 with draw |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 Hz | 90 | 90 | 23.51 µs | 24.46 µs | 9.22 ms | 9.08 ms |
+| 60 Hz | 180 | 180 | 27.17 µs | 28.15 µs | 17.95 ms | 17.58 ms |
+| 120 Hz | 360 | 180 | 35.75 µs | 36.20 µs | 17.92 ms | 17.56 ms |
+
+Both tables show medians of six alternating pairs on an Apple M4 Max with Go 1.27.5. All samples measured **0 B and 0 allocations per operation**. These offscreen measurements exclude hardware polling, audio playback and presentation. Use a windowed replay to assess display pacing and input latency.
 
 ### Full-wave allocations
 
@@ -92,7 +94,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `Input.Gamepad()`, introduced in v0.6.0. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `Canvas.AnimateFixed()`, introduced in v0.8.0. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-go/graphics)" ROUNDS=1
@@ -101,7 +103,7 @@ make compare-graphics GRAPHICS=../turbo-golang/graphics
 
 The [comparison script](../scripts/compare-graphics.sh) uses Bash and temporary Go module files with `GOWORK=off`. It leaves the game's dependency files alone. Both builds must pass both pixel checks before timing starts. A mismatch stops the run and reports the frame and expected and actual hashes.
 
-By default the script runs six pairs, alternating which build goes first. Each build runs the full benchmark suite at 450 ms per sample and a separate `BenchmarkGameplay` sample of exactly 1,882 updates. The fixed run gives both builds the same sequence of game states. The summary compares median ns/op. Negative changes mean less time. Check the spread across rounds before interpreting small differences.
+By default the script runs six pairs, alternating which build goes first. Each build runs the benchmarks that use the public graphics API at 450 ms per sample and a separate `BenchmarkGameplay` sample of exactly 1,882 updates. The fixed run gives both builds the same sequence of game states. The summary compares median ns/op. Negative changes mean less time. Check the spread across rounds before interpreting small differences.
 
 Each run gets its own directory under `benchmark-results/`. It contains `versions.txt`, verification logs, `summary.txt` and raw Go benchmark output including bytes and allocations per operation. The time-based samples are in `baseline.txt` and `candidate.txt`. The matching `-wave.txt` files contain the fixed-length samples.
 
