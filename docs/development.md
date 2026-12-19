@@ -121,7 +121,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `github.com/cliffom/turbo-graphics/graphicstest` (v0.10.0 or later). For older releases, build the corresponding game revision separately, such as `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `Canvas.ReadPixels` (v0.11.0 or later). For older releases, build the corresponding game revision separately, such as `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-graphics)" ROUNDS=1
@@ -246,7 +246,7 @@ The library upgrade accounted for the improvement in cycle time. On v0.4.0, draw
 
 ### Pixel references
 
-The scene and replay tests read the 960×720 canvas with `GetPixel` and hash row-major RGBA bytes using SHA-256. The reference files are independent of local benchmark output.
+The scene and replay tests use `Canvas.ReadPixels` to copy the 960×720 canvas into a reusable `image.RGBA` and hash the row-major RGBA bytes using SHA-256. PNG captures use the same buffer. This preserves alpha and avoids allocating a new image for every frame. The reference files are independent of local benchmark output.
 
 - [TestFullReplay](../cmd/space-gophers/replay_test.go) checks [2,074 hashes](../cmd/space-gophers/testdata/replay_hashes.txt) from the original sprite comparison. Frames `game 0` through `game 1881` cover every first-wave tick, starting before the first pilot input. Frames `cases 0` through `cases 191` exercise all four life counts across 48 exhaust ticks, both ship palettes, clipped sprites and overlapping shots. The case index is `lives * 48 + tick`.
 - [TestRenderHashes](../cmd/space-gophers/render_test.go) checks [11 scenes](../cmd/space-gophers/testdata/render_hashes.txt), including menus, gameplay, a second wave and both bug poses at the canvas edges.

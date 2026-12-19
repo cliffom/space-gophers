@@ -41,7 +41,7 @@ func TestFullReplay(t *testing.T) {
 	frame := 0
 	check := func(label string, index int) {
 		t.Helper()
-		readPixels(p, im)
+		p.ReadPixels(im.Pix)
 		line := fmt.Sprintf("%s %d %x", label, index, sha256.Sum256(im.Pix))
 		if *updateReplay {
 			fmt.Fprintln(&output, line)

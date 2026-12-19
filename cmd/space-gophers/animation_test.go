@@ -33,7 +33,7 @@ func TestScreenTransitions(t *testing.T) {
 			im := newFrame()
 			check := func(scene string) {
 				t.Helper()
-				readPixels(a.pen, im)
+				a.pen.ReadPixels(im.Pix)
 				line := fmt.Sprintf("%s %x", scene, sha256.Sum256(im.Pix))
 				if !slices.Contains(scenes, line) {
 					t.Fatalf("no matching reference scene for %s", line)
