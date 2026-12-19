@@ -2,6 +2,20 @@ package main
 
 import "testing"
 
+// Rebuild all 328 sprites created from rows and palettes at startup.
+// Procedural artwork captured with Canvas.Sprite is a separate workload.
+func BenchmarkMakeBuiltinSprites(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		makeFonts()
+		makeBugSprites()
+		makeShips()
+		makeHearts()
+		makeShots()
+		makeBrickRows()
+	}
+}
+
 // Each charge state runs through all 48 ticks of the exhaust animation.
 func BenchmarkShip(b *testing.B) {
 	p := testScreen(b)

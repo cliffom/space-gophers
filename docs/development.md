@@ -75,6 +75,7 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 
 | Component benchmark | One measured operation |
 | --- | --- |
+| `BenchmarkMakeBuiltinSprites` | Construct all 328 sprites made from rows and palettes at startup |
 | `BenchmarkShip` | One ship and its exhaust, alternating normal and charged palettes every 48 ticks |
 | `BenchmarkHearts` | Three life icons, two full and one empty |
 | `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
@@ -95,7 +96,17 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkMoon/Gameplay` and `BenchmarkMoon/Title` | One moon at the corresponding screen resolution |
 | `BenchmarkSaucer` | One fully visible saucer, advancing its running lights by one tick |
 
-The [component benchmarks](../cmd/space-gophers/components_test.go) call the same drawing methods as the game. Startup work, pixel reads and hashing stay outside the timed loops.
+The [component benchmarks](../cmd/space-gophers/components_test.go) use the same constructors and drawing methods as the game. Drawing benchmarks exclude startup work, pixel reads and hashing.
+
+### Built-in sprite construction
+
+For [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247), `BenchmarkMakeBuiltinSprites` rebuilds the complete set that uses the local `mustSprite` helper. Each iteration constructs 301 glyphs (43 characters in seven colors), 12 shelter bricks, eight bug parts, three projectiles, two ships and two hearts. Timing includes generating the glyph rows and preparing palettes. It excludes drawing and procedural artwork captured with `Canvas.Sprite()`.
+
+```sh
+go test -run '^$' -bench '^BenchmarkMakeBuiltinSprites$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
+```
+
+With Turbo Graphics v0.4.1 and the local helper, the median of six samples on an Apple M4 Max with Go 1.27.5 was **52.87 µs, 77,206 B and 966 allocations per set**. The game pays this cost once at startup.
 
 ### Sky gradient
 

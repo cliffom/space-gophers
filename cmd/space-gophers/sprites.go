@@ -142,10 +142,11 @@ func (p pen) saucer(x, y, t int) {
 	p.nativeSprite(x, y, saucers[t/5%len(saucers)])
 }
 
-var (
-	normalShip  = shipSprite(0xff7839)
-	chargedShip = shipSprite(aqua)
-)
+var normalShip, chargedShip = makeShips()
+
+func makeShips() (normal, charged *graphics.Sprite) {
+	return shipSprite(0xff7839), shipSprite(aqua)
+}
 
 func shipSprite(trim color) *graphics.Sprite {
 	return mustSprite([]string{
@@ -187,10 +188,11 @@ func (p pen) ship(x, y, t int, charged bool) {
 	p.DrawSprite((x-15)*scale, (y-9)*scale, body, scale)
 }
 
-var (
-	fullHeart  = heartSprite(coral)
-	emptyHeart = heartSprite(0x38294e)
-)
+var fullHeart, emptyHeart = makeHearts()
+
+func makeHearts() (full, empty *graphics.Sprite) {
+	return heartSprite(coral), heartSprite(0x38294e)
+}
 
 func heartSprite(fill color) *graphics.Sprite {
 	return mustSprite([]string{
@@ -203,10 +205,10 @@ func heartSprite(fill color) *graphics.Sprite {
 	}, map[rune]color{'H': fill})
 }
 
-var (
-	normalLaser  = laserSprite(gold)
-	chargedLaser = laserSprite(aqua)
-	enemyShot    = mustSprite([]string{
+var normalLaser, chargedLaser, enemyShot = makeShots()
+
+func makeShots() (normal, charged, enemy *graphics.Sprite) {
+	return laserSprite(gold), laserSprite(aqua), mustSprite([]string{
 		"#######",
 		"#RRRRR#",
 		"#RCCCR#",
@@ -220,7 +222,7 @@ var (
 		"##CCC##",
 		"#######",
 	}, map[rune]color{'#': ink, 'R': 0xc2204b, 'C': coral, 'W': ice, 'Y': gold})
-)
+}
 
 func laserSprite(beam color) *graphics.Sprite {
 	return mustSprite([]string{
@@ -254,12 +256,11 @@ func makeBricks(base color) brickSet {
 	return brickSet{normal: pair(base), exposed: pair(0xb7fff5)}
 }
 
-var (
-	upperBricks  = makeBricks(0x46d7da)
-	middleBricks = makeBricks(0x2795bb)
-	lowerBricks  = makeBricks(0x2266a0)
-	brickRows    = [coverRows]brickSet{
-		upperBricks, upperBricks, upperBricks, upperBricks,
-		middleBricks, middleBricks, lowerBricks, lowerBricks,
-	}
-)
+var brickRows = makeBrickRows()
+
+func makeBrickRows() [coverRows]brickSet {
+	upper := makeBricks(0x46d7da)
+	middle := makeBricks(0x2795bb)
+	lower := makeBricks(0x2266a0)
+	return [coverRows]brickSet{upper, upper, upper, upper, middle, middle, lower, lower}
+}
