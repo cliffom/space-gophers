@@ -14,19 +14,21 @@ func (g *game) draw(p pen) {
 		p.hud(g)
 	}
 	if g.help {
-		p.helpScreen()
+		p.help.drawManual()
 	} else {
 		switch g.mode {
 		case paused:
-			p.panel(124, 103)
-			p.text(240, 145, 5, "PAUSED", aqua)
-			p.text(240, 180, 3, "P OR ENTER TO RESUME", ice)
-			p.text(240, 204, 2, "H  HELP     M  "+soundAction(g.muted), lilac)
+			p.pause.frame()
+			p.pause.centered(21, 5, "PAUSED", aqua)
+			p.pause.centered(56, 3, "P OR ENTER TO RESUME", ice)
+			p.pause.centered(80, 2, "H  HELP     M  "+soundAction(g.muted), lilac)
 		case gameOver:
-			p.panel(116, 123)
-			p.text(240, 135, 5, "GAME OVER", coral)
-			p.text(240, 169, 3, "SCORE  "+strconv.Itoa(g.score), gold)
-			p.text(240, 207, 3, "ENTER TO RETRY", ice)
+			var buf [20]byte
+			score := strconv.AppendInt(buf[:0], int64(g.score), 10)
+			p.gameOver.frame()
+			p.gameOver.centered(19, 5, "GAME OVER", coral)
+			p.gameOver.centered(53, 3, "SCORE  "+string(score), gold)
+			p.gameOver.centered(91, 3, "ENTER TO RETRY", ice)
 		case cleared:
 			p.text(240, 151, 5, "WAVE CLEAR!", ink)
 			p.text(240, 149, 5, "WAVE CLEAR!", gold)
@@ -184,29 +186,34 @@ func (p pen) number(x, y, size, n, width int, c color) {
 	p.text(x, y, size, padding+string(digits), c)
 }
 
-func (p pen) panel(y, h int) {
-	p.box(74, y, 332, h, ink)
-	p.Rectangle(78*scale, (y+4)*scale, 402*scale, (y+h-4)*scale, 0x629bcd)
-	for _, x := range []int{78, 402} {
-		p.box(x-1, y+3, 3, 3, aqua)
-		p.box(x-1, y+h-5, 3, 3, aqua)
+func (p panel) frame() {
+	h := p.Size().Y / scale
+	p.Clear(ink)
+	p.Rectangle(4*scale, 4*scale, (panelWidth-4)*scale, (h-4)*scale, 0x629bcd)
+	for _, x := range []int{4, panelWidth - 4} {
+		p.box(x-1, 3, 3, 3, aqua)
+		p.box(x-1, h-5, 3, 3, aqua)
 	}
 }
 
-func (p pen) helpScreen() {
-	p.panel(34, 292)
-	p.text(240, 54, 4, "FLIGHT MANUAL", gold)
-	p.text(240, 84, 2, "STOP THE BUGS BEFORE THEY REACH YOUR SHIP", ice)
+func (p panel) centered(y, size int, s string, c color) {
+	p.text(panelWidth/2, y, size, s, c)
+}
+
+func (p panel) drawManual() {
+	p.frame()
+	p.centered(20, 4, "FLIGHT MANUAL", gold)
+	p.centered(50, 2, "STOP THE BUGS BEFORE THEY REACH YOUR SHIP", ice)
 	for i, row := range [][2]string{
 		{"MOVE", "A / D  OR  ARROWS"}, {"FIRE", "HOLD SPACE"}, {"PULSE", "SHIFT"},
 		{"PAUSE", "P  OR  ENTER"}, {"SOUND", "M"}, {"QUIT", "ESC"},
 	} {
-		p.text(147, 110+i*16, 2, row[0], aqua)
-		p.text(287, 110+i*16, 2, row[1], ice)
+		p.text(73, 76+i*16, 2, row[0], aqua)
+		p.text(213, 76+i*16, 2, row[1], ice)
 	}
-	p.text(240, 218, 2, "8 HITS CHARGE YOUR PULSE", gold)
-	p.text(240, 234, 2, "CLEAR ENEMY FIRE AND SHOOT THROUGH COVER", ice)
-	p.text(240, 250, 2, "HIT THE SAUCER FOR 500 AND A FULL CHARGE", ice)
-	p.text(240, 274, 2, "DRAG LEFT MOUSE TO FLY AND FIRE", lilac)
-	p.text(240, 298, 2, "H  OR  ENTER  TO RETURN", aqua)
+	p.centered(184, 2, "8 HITS CHARGE YOUR PULSE", gold)
+	p.centered(200, 2, "CLEAR ENEMY FIRE AND SHOOT THROUGH COVER", ice)
+	p.centered(216, 2, "HIT THE SAUCER FOR 500 AND A FULL CHARGE", ice)
+	p.centered(240, 2, "DRAG LEFT MOUSE TO FLY AND FIRE", lilac)
+	p.centered(264, 2, "H  OR  ENTER  TO RETURN", aqua)
 }

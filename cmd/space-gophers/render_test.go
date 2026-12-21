@@ -302,6 +302,26 @@ func TestHUDAllocations(t *testing.T) {
 	}
 }
 
+func TestPanelRedrawAllocations(t *testing.T) {
+	p := testScreen(t)
+	g := startGame()
+	g.score = 123456
+	for _, tc := range []struct {
+		name string
+		mode phase
+		help bool
+	}{
+		{"help", playing, true},
+		{"pause", paused, false},
+		{"game-over", gameOver, false},
+	} {
+		g.mode, g.help = tc.mode, tc.help
+		if allocs := testing.AllocsPerRun(10, func() { g.draw(p) }); allocs != 0 {
+			t.Errorf("got %g allocations redrawing %s, want zero", allocs, tc.name)
+		}
+	}
+}
+
 func TestMountainCache(t *testing.T) {
 	p := testScreen(t)
 	for _, tc := range []struct {

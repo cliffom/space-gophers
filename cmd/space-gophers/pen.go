@@ -19,24 +19,37 @@ func (s surface) view(x0, y0, x1, y1 int) surface {
 	return surface{c}
 }
 
-const hudHeight = 32
+const (
+	hudHeight  = 32
+	panelWidth = 332
+)
+
+type panel struct{ surface }
 
 type pen struct {
 	surface
-	status, banner surface
-	ridges         *mountainCache
-	covers         *[coverCount]shelterCache
+	status, banner        surface
+	help, pause, gameOver panel
+	ridges                *mountainCache
+	covers                *[coverCount]shelterCache
 }
 
 func newPen(screen *graphics.Canvas) pen {
 	full := surface{screen}
 	status := full.view(0, height-hudHeight, width, height)
+	newPanel := func(y, h int) panel {
+		const left = (width - panelWidth) / 2
+		return panel{full.view(left, y, left+panelWidth, y+h)}
+	}
 	p := pen{
-		surface: full,
-		status:  status,
-		banner:  status.view(242, 2, width, hudHeight),
-		ridges:  &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)},
-		covers:  new([coverCount]shelterCache),
+		surface:  full,
+		status:   status,
+		banner:   status.view(242, 2, width, hudHeight),
+		help:     newPanel(34, 292),
+		pause:    newPanel(124, 103),
+		gameOver: newPanel(116, 123),
+		ridges:   &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)},
+		covers:   new([coverCount]shelterCache),
 	}
 	for i := range p.covers {
 		p.covers[i].art = newArtwork(coverCols*brick, coverRows*brick)
