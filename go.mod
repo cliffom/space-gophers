@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/cliffom/turbo-graphics v0.16.0
-	github.com/ebitengine/oto/v3 v3.5.0
+	github.com/ebitengine/oto/v3 v3.5.1
 )
 
 require (
