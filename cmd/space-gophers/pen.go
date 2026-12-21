@@ -24,25 +24,24 @@ const (
 	panelWidth = 332
 )
 
-type panel struct{ surface }
-
 type pen struct {
 	surface
-	status, banner        surface
-	help, pause, gameOver panel
-	ridges                *mountainCache
-	covers                *[coverCount]shelterCache
+	scores, status, banner surface
+	help, pause, gameOver  surface
+	ridges                 *mountainCache
+	covers                 *[coverCount]shelterCache
 }
 
 func newPen(screen *graphics.Canvas) pen {
 	full := surface{screen}
 	status := full.view(0, height-hudHeight, width, height)
-	newPanel := func(y, h int) panel {
+	newPanel := func(y, h int) surface {
 		const left = (width - panelWidth) / 2
-		return panel{full.view(left, y, left+panelWidth, y+h)}
+		return full.view(left, y, left+panelWidth, y+h)
 	}
 	p := pen{
 		surface:  full,
+		scores:   full.view(0, 0, width, hudHeight),
 		status:   status,
 		banner:   status.view(242, 2, width, hudHeight),
 		help:     newPanel(34, 292),
@@ -170,6 +169,10 @@ func makeFonts() map[color]*bitmapFont {
 		}
 	}
 	return fonts
+}
+
+func (p surface) centered(y, size int, s string, c color) {
+	p.text(p.Size().X/(2*scale), y, size, s, c)
 }
 
 // Text size is in physical pixels, allowing half steps on the logical grid.

@@ -106,13 +106,13 @@ func (p pen) titleScreen(g *game) {
 	if t%100 >= 65 {
 		c = flashGold
 	}
-	p.text(240, 239, 4, "PRESS ENTER", ink)
-	p.text(240, 237, 4, "PRESS ENTER", c)
+	p.centered(239, 4, "PRESS ENTER", ink)
+	p.centered(237, 4, "PRESS ENTER", c)
 	d := t / 14 % 3
 	p.text(159+d, 239, 3, ">", coral)
 	p.text(321-d, 239, 3, "<", coral)
-	p.text(240, 265, 2, "H  HELP     M  "+soundAction(g.muted)+"     ESC  QUIT", ice)
-	p.text(240, 337, 2, "POWERED BY TURBO GRAPHICS", lilac)
+	p.centered(265, 2, "H  HELP     M  "+soundAction(g.muted)+"     ESC  QUIT", ice)
+	p.status.centered(9, 2, "POWERED BY TURBO GRAPHICS", lilac)
 }
 
 func soundAction(muted bool) string {

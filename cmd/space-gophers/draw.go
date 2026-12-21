@@ -18,21 +18,21 @@ func (g *game) draw(p pen) {
 	} else {
 		switch g.mode {
 		case paused:
-			p.pause.frame()
+			p.pause.panelFrame()
 			p.pause.centered(21, 5, "PAUSED", aqua)
 			p.pause.centered(56, 3, "P OR ENTER TO RESUME", ice)
 			p.pause.centered(80, 2, "H  HELP     M  "+soundAction(g.muted), lilac)
 		case gameOver:
 			var buf [20]byte
 			score := strconv.AppendInt(buf[:0], int64(g.score), 10)
-			p.gameOver.frame()
+			p.gameOver.panelFrame()
 			p.gameOver.centered(19, 5, "GAME OVER", coral)
 			p.gameOver.centered(53, 3, "SCORE  "+string(score), gold)
 			p.gameOver.centered(91, 3, "ENTER TO RETRY", ice)
 		case cleared:
-			p.text(240, 151, 5, "WAVE CLEAR!", ink)
-			p.text(240, 149, 5, "WAVE CLEAR!", gold)
-			p.text(240, 187, 3, "NEXT WAVE  "+strconv.Itoa(g.wave+1), ice)
+			p.centered(151, 5, "WAVE CLEAR!", ink)
+			p.centered(149, 5, "WAVE CLEAR!", gold)
+			p.centered(187, 3, "NEXT WAVE  "+strconv.Itoa(g.wave+1), ice)
 		}
 	}
 }
@@ -133,7 +133,7 @@ func (p pen) shots(shots []shot) {
 	}
 }
 
-func (p pen) hearts(lives int) {
+func (p surface) hearts(lives int) {
 	for i := range 3 {
 		heart := emptyHeart
 		if i < lives {
@@ -144,16 +144,17 @@ func (p pen) hearts(lives int) {
 }
 
 func (p pen) hud(g *game) {
-	p.box(0, 0, width, hudHeight, ink)
-	p.line(0, hudHeight-1, width-1, hudHeight-1, 0x433774)
-	p.text(29, 12, 2, "SCORE", aqua)
-	p.number(79, 10, 3, g.score, 6, ice)
-	p.text(142, 12, 2, "BEST", lilac)
-	p.number(188, 10, 3, g.best, 6, gold)
-	p.text(280, 12, 2, "WAVE", aqua)
-	p.number(312, 10, 3, g.wave, 2, ice)
-	p.text(387, 12, 2, "LIVES", lilac)
-	p.hearts(g.lives)
+	top := p.scores
+	top.Clear(ink)
+	top.line(0, hudHeight-1, width-1, hudHeight-1, 0x433774)
+	top.text(29, 12, 2, "SCORE", aqua)
+	top.number(79, 10, 3, g.score, 6, ice)
+	top.text(142, 12, 2, "BEST", lilac)
+	top.number(188, 10, 3, g.best, 6, gold)
+	top.text(280, 12, 2, "WAVE", aqua)
+	top.number(312, 10, 3, g.wave, 2, ice)
+	top.text(387, 12, 2, "LIVES", lilac)
+	top.hearts(g.lives)
 
 	bar := p.status
 	bar.Clear(ink)
@@ -179,29 +180,26 @@ func (p pen) hud(g *game) {
 }
 
 // The HUD pads to two or six digits. Floating scores use zero for no padding.
-func (p pen) number(x, y, size, n, width int, c color) {
+func (p surface) number(x, y, size, n, width int, c color) {
 	var buf [20]byte // Enough for any signed 64-bit integer.
 	digits := strconv.AppendInt(buf[:0], int64(n), 10)
 	padding := "000000"[:max(0, width-len(digits))]
 	p.text(x, y, size, padding+string(digits), c)
 }
 
-func (p panel) frame() {
-	h := p.Size().Y / scale
+func (p surface) panelFrame() {
+	size := p.Size()
+	w, h := size.X/scale, size.Y/scale
 	p.Clear(ink)
-	p.Rectangle(4*scale, 4*scale, (panelWidth-4)*scale, (h-4)*scale, 0x629bcd)
-	for _, x := range []int{4, panelWidth - 4} {
+	p.Rectangle(4*scale, 4*scale, (w-4)*scale, (h-4)*scale, 0x629bcd)
+	for _, x := range []int{4, w - 4} {
 		p.box(x-1, 3, 3, 3, aqua)
 		p.box(x-1, h-5, 3, 3, aqua)
 	}
 }
 
-func (p panel) centered(y, size int, s string, c color) {
-	p.text(panelWidth/2, y, size, s, c)
-}
-
-func (p panel) drawManual() {
-	p.frame()
+func (p surface) drawManual() {
+	p.panelFrame()
 	p.centered(20, 4, "FLIGHT MANUAL", gold)
 	p.centered(50, 2, "STOP THE BUGS BEFORE THEY REACH YOUR SHIP", ice)
 	for i, row := range [][2]string{

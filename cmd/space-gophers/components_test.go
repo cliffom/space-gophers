@@ -39,7 +39,7 @@ func BenchmarkShip(b *testing.B) {
 }
 
 func BenchmarkHearts(b *testing.B) {
-	p := testScreen(b)
+	p := testScreen(b).scores
 	b.ReportAllocs()
 	for b.Loop() {
 		p.hearts(2) // Two full hearts and one empty.
@@ -111,7 +111,7 @@ func projectileSequence() [][]shot {
 
 // Use preformatted digits to isolate the two text sizes in the score display.
 func BenchmarkText(b *testing.B) {
-	p := testScreen(b)
+	p := testScreen(b).scores
 	b.ReportAllocs()
 	for b.Loop() {
 		p.text(29, 12, 2, "SCORE", aqua)
@@ -130,7 +130,7 @@ func BenchmarkHUD(b *testing.B) {
 }
 
 func BenchmarkHUDNumbers(b *testing.B) {
-	p := testScreen(b)
+	p := testScreen(b).scores
 	b.ReportAllocs()
 	for b.Loop() {
 		p.number(79, 10, 3, 12345, 6, ice)
