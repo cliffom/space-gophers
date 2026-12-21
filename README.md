@@ -32,6 +32,12 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 [Controls, rules and scoring](docs/gameplay.md) · [Rendering, regression tests and benchmarks](docs/development.md)
 
+## Turbo Graphics reference baseline
+
+The [`turbo-graphics-v0.17.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline) pins Space Gophers at [`7283037`](https://github.com/cliffom/space-gophers/commit/7283037b1ba9994bb80767494d48a970d657b56b) with Turbo Graphics v0.17.0. It includes six reusable viewports and allocation-free title animation and warmed gameplay.
+
+Run `make verify-pixels` to check the current checkout. For future upgrades, [compare pixels, timings and allocations against the tag](docs/development.md#turbo-graphics-reference-baseline) in a separate worktree so you can keep working on your branch.
+
 ## Make commands
 
 | Command | Action |

@@ -22,6 +22,63 @@ make bench
 
 The gameplay benchmark measures one simulation tick and a full redraw, cycling through the first wave. The title benchmark draws the animated marquee. All benchmarks exclude window presentation, input polling and audio playback.
 
+### Turbo Graphics reference baseline
+
+The Space Gophers tag [`turbo-graphics-v0.17.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline) records [commit `7283037`](https://github.com/cliffom/space-gophers/commit/7283037b1ba9994bb80767494d48a970d657b56b) with [Turbo Graphics v0.17.0](https://github.com/cliffom/turbo-graphics/releases/tag/v0.17.0). It preserves the game code, dependency versions and [reference pixels](#pixel-references). Measure both builds on the same machine with the same Go toolchain.
+
+From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.17.0-baseline`. Run the following examples in the same shell.
+
+```sh
+tag=turbo-graphics-v0.17.0-baseline
+results=$(mktemp -d)
+baseline="$results/baseline"
+git worktree add --detach "$baseline" "$tag"
+GOWORK=off make -C "$baseline" verify-pixels
+```
+
+The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched.
+
+#### Compare a Turbo Graphics upgrade
+
+Run the [comparison script](#checking-a-turbo-graphics-upgrade) from the tagged worktree to hold the game code and hashes fixed. It uses the version in that worktree's `go.mod` as the baseline. Start with a one-round control that uses v0.17.0 on both sides.
+
+```sh
+make -C "$baseline" compare-graphics GRAPHICS=v0.17.0 ROUNDS=1
+```
+
+For a release comparison, replace `v0.17.0` with the candidate **library version** and omit `ROUNDS=1` for six alternating pairs. For a sibling Turbo Graphics checkout, pass an absolute path because `make -C` changes directories.
+
+```sh
+make -C "$baseline" compare-graphics GRAPHICS="$PWD/../turbo-graphics"
+```
+
+Both builds must match the tagged pixels before timing starts. In the printed results directory, check `versions.txt`, then compare median times in `summary.txt` and `B/op` and `allocs/op` in the raw files. `GameplayFixedWave` reports time per tick across the same 1,882 ticks. Use `FullWave/Reused` to spot occasional allocations that a per-tick measurement can round down to zero.
+
+#### Compare changes to Space Gophers
+
+If the renderer or game code also changed, run each checkout with its own dependencies. First confirm that both use the same [pixel references](#pixel-references). Investigate any differences before claiming pixel equivalence or updating hashes.
+
+```sh
+git diff --exit-code "$tag" -- cmd/space-gophers/testdata
+GOWORK=off make verify-pixels
+GOWORK=off make -C "$baseline" bench-wave > "$results/before.txt"
+GOWORK=off make bench-wave > "$results/after.txt"
+```
+
+Compare [fresh and warmed waves](#full-wave-allocations) in the two files. For the full suite, substitute `bench` for `bench-wave` in both commands. Compare matching workloads and alternate which checkout runs first across repeated measurements. At the tag, `BenchmarkTitle`, `BenchmarkHUD` and `BenchmarkFullWave/Reused` all report zero heap allocations.
+
+#### Keep the results and remove the worktree
+
+When finished, save any library comparison logs before removing the worktree. The following commands keep the results in the temporary directory printed at the end.
+
+```sh
+if [ -d "$baseline/benchmark-results" ]; then
+    mv "$baseline/benchmark-results" "$results/"
+fi
+git worktree remove "$baseline"
+echo "$results"
+```
+
 ### Input mapping
 
 Run `make bench-input` to check the controls and measure [`readInput`](../cmd/space-gophers/main.go). The [input tests](../cmd/space-gophers/input_test.go) use `graphicstest` to feed the game mouse clicks, held buttons, drags across the canvas boundary and simultaneous keyboard input. They also check that a controller connected with a tilted stick requires centering and that movement starts only beyond ±0.35.
@@ -144,6 +201,8 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 `BenchmarkShelters/DamageSequence` records the same 1,882 first-wave states as the pixel replay before starting the timer. Each iteration draws the whole sequence, including 47 shelter redraws across 44 frames. The [regression tests](../cmd/space-gophers/render_test.go) check the redraw count for each shelter and require zero allocations across the sequence.
 
 ### Checking a Turbo Graphics upgrade
+
+For a fixed v0.17.0 comparison even after the game moves on, use the [tagged reference baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
