@@ -6,7 +6,7 @@ All code lives in [cmd/space-gophers](../cmd/space-gophers/). To work in Turbo G
 
 1. [main.go](../cmd/space-gophers/main.go) creates a 960×720 Turbo Graphics canvas. It paints the title before calling `AnimateFixed` at 60 Hz. Turbo Graphics buffers taps between ticks and reports held controls on each update. The game plays sounds per tick and draws once per batch, retaining an unchanged pause, help or game-over screen. `Input.Interrupted()` and `Gamepad.Disconnected()` pause an active battle.
 2. [game.go](../cmd/space-gophers/game.go) moves the ship and sweeps each shot pixel by pixel. [fleet.go](../cmd/space-gophers/fleet.go) finds the lowest exposed bug in each column and stores each shelter as eight 16-bit rows. The collision check and renderer read the same bits.
-3. [draw.go](../cmd/space-gophers/draw.go) composes the playfield and instruments. [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 playfield to the canvas. Small details use `Pixel`, broader spans use `FillRectangle`, and pulse rings use `Circle`. The canvas retains the picture when the game is paused.
+3. [draw.go](../cmd/space-gophers/draw.go) composes the playfield and instruments. [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 playfield to the canvas. Star rays and HUD dividers use `LineWithStyle` at a width of two canvas pixels. A stroke with matching endpoints draws one 2×2 dot. Boxes use `FillRectangle` and pulse rings use `Circle`. The canvas retains the picture when the game is paused.
 4. [sky.go](../cmd/space-gophers/sky.go) draws a tilted planet ring in two passes, a scrolling starfield and two mountain ridges. [sprites.go](../cmd/space-gophers/sprites.go) animates the bugs. [title.go](../cmd/space-gophers/title.go) draws the helmet and shaded lettering.
 5. [sound.go](../cmd/space-gophers/sound.go) synthesizes mono PCM and plays effects on a separate goroutine. The simulation continues if the audio device is unavailable.
 
@@ -129,7 +129,7 @@ Both swarm renderers allocated zero bytes per iteration. All nine game frames an
 
 ### Drawing text and shelters
 
-At startup, [pen.go](../cmd/space-gophers/pen.go) turns each 5×7 bitmap into a sprite for each text color. All sizes reuse those sprites. A space advances the cursor by the same six columns as a visible character. When adding a text color, include it in `makeFonts`.
+At startup, [pen.go](../cmd/space-gophers/pen.go) shifts each five-bit row into the high bits of an eight-bit `FillCustom` pattern. It draws the pattern on a transparent 5×7 canvas, saves a sprite for each color and clears the canvas between snapshots. [TestFontMasks](../cmd/space-gophers/render_test.go) checks the ink and transparent gaps against the original masks. All sizes reuse those sprites. A space advances the cursor by the same six columns as a visible character. When adding a text color, include it in `makeFonts`.
 
 The HUD and floating scores share a [number renderer](../cmd/space-gophers/draw.go) that uses `strconv.AppendInt` in a local buffer. The HUD pads the score and best score to six digits and the wave to two. Floating scores use no padding. Longer values keep all their digits.
 
@@ -143,7 +143,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must provide `Canvas.ReadPixels` (v0.11.0 or later). For older releases, build the corresponding game revision separately, such as `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must support `Canvas.FillRectangleWithStyle` and `FillCustom` (v0.15.0 or later). For older releases, build the corresponding game revision separately, such as `6e1167c` for v0.11.2, `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-graphics)" ROUNDS=1
@@ -158,7 +158,8 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 
 | Component benchmark | One measured operation |
 | --- | --- |
-| `BenchmarkMakeBuiltinSprites` | Construct all 328 sprites made from rows and palettes at startup |
+| `BenchmarkMakeBuiltinSprites` | Construct the 301 colored glyphs and 27 sprites made from rows and palettes |
+| `BenchmarkMakeFonts` | Construct just the 301 colored glyphs, including the reusable canvas and font tables |
 | `BenchmarkShip` | One ship and its exhaust, alternating normal and charged palettes every 48 ticks |
 | `BenchmarkHearts` | Three life icons, two full and one empty |
 | `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
@@ -186,7 +187,7 @@ The [component benchmarks](../cmd/space-gophers/components_test.go) use the same
 
 ### Built-in sprite construction
 
-Space Gophers uses `graphics.MustNewSprite()` for built-in artwork because an invalid row or palette is a programming error. For [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247), `BenchmarkMakeBuiltinSprites` rebuilds all 328 sprites. Each iteration constructs 301 glyphs (43 characters in seven colors), 12 shelter bricks, eight bug parts, three projectiles, two ships and two hearts. Timing includes generating the glyph rows and preparing palettes. It excludes drawing and procedural artwork captured with `Canvas.Sprite()`.
+For [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247), `BenchmarkMakeBuiltinSprites` rebuilds 328 sprites. Each iteration captures 301 glyphs (43 characters in seven colors) with `Canvas.Sprite()` and uses `graphics.MustNewSprite()` for 12 shelter bricks, eight bug parts, three projectiles, two ships and two hearts. Timing includes font construction and palette preparation. It excludes the other procedural artwork and drawing to the game screen.
 
 ```sh
 go test -run '^$' -bench '^BenchmarkMakeBuiltinSprites$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers

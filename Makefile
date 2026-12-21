@@ -34,7 +34,7 @@ bench-projectiles:
 	$(GO) test -run '^TestProjectileSequence$$' -bench '^Benchmark(Shots|Projectiles)$$' -benchmem -benchtime=450ms $(GAME)
 
 bench-components:
-	$(GO) test -run '^$$' -bench '^Benchmark(MakeBuiltinSprites|Ship|Hearts|Shots|Projectiles|Text|HUD|HUDNumbers|Shelters|SkyGradient|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
+	$(GO) test -run '^$$' -bench '^Benchmark(MakeBuiltinSprites|MakeFonts|Ship|Hearts|Shots|Projectiles|Text|HUD|HUDNumbers|Shelters|SkyGradient|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
 
 compare-graphics:
 	@GO="$(GO)" bash scripts/compare-graphics.sh

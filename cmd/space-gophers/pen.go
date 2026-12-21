@@ -62,22 +62,20 @@ func (p pen) box(x, y, w, h int, c color) {
 	if w <= 0 || h <= 0 {
 		return
 	}
-	if w*h <= 4 {
-		for j := range h * scale {
-			for i := range w * scale {
-				p.Pixel(x*scale+i, y*scale+j, c)
-			}
-		}
-		return
-	}
 	p.FillRectangle(x*scale, y*scale, (x+w)*scale-1, (y+h)*scale-1, c)
 }
 
-func (p pen) dot(x, y int, c color) { p.box(x, y, 1, 1, c) }
+func (p pen) dot(x, y int, c color) { p.line(x, y, x, y, c) }
+
+// At 2×, the square stroke extends right and down from each endpoint,
+// covering one logical pixel through both ends of an axis-aligned line.
+func (p pen) line(x0, y0, x1, y1 int, c color) {
+	p.LineWithStyle(x0*scale, y0*scale, x1*scale, y1*scale, graphics.LineStyle{Width: scale}, c)
+}
 
 func (p pen) star(x, y, r int, c color) {
-	p.box(x-r, y, r*2+1, 1, c)
-	p.box(x, y-r, 1, r*2+1, c)
+	p.line(x-r, y, x+r, y, c)
+	p.line(x, y-r, x, y+r, c)
 	if r > 3 {
 		p.box(x-1, y-1, 3, 3, c)
 	}
@@ -120,22 +118,20 @@ func makeFonts() map[color]*bitmapFont {
 	for _, c := range []color{ink, ice, aqua, gold, coral, lilac, flashGold} {
 		fonts[c] = new(bitmapFont)
 	}
+	glyph := newArtwork(5, 7)
 	for ch, mask := range letters {
 		if mask == [7]byte{} {
 			continue
 		}
-		var art [7]string
+		style := graphics.FillStyle{Pattern: graphics.FillCustom}
 		for row, bits := range mask {
-			line := []byte("     ")
-			for col := range line {
-				if bits&(16>>col) != 0 {
-					line[col] = '#'
-				}
-			}
-			art[row] = string(line)
+			// The leftmost pixel of an eight-pixel fill pattern is bit 7.
+			style.Rows[row] = bits << 3
 		}
 		for c, font := range fonts {
-			font[ch] = graphics.MustNewSprite(art[:], map[rune]color{'#': c})
+			glyph.ClearTransparent()
+			glyph.FillRectangleWithStyle(0, 0, 4, 6, style, c)
+			font[ch] = glyph.Sprite()
 		}
 	}
 	return fonts

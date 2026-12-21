@@ -204,9 +204,8 @@ func (p artwork) drawPilot(x, y int, pose pilotPose) {
 	oval(0, 14, 12, 6, 0xffcf85)
 	oval(0, 9, 7, 4, ink)
 	p.box(x-4, y+7, 5, 2, lilac)
-	for i := range 8 {
-		p.box(x-39+i, y-25-i, 4, 4, ice)
-	}
+	// Visor reflection. The four-pixel brush spans offsets -1 through +2.
+	p.LineWithStyle(x-38, y-24, x-31, y-31, graphics.LineStyle{Width: 4}, ice)
 	oval(-28, -36, 3, 2, ice)
 	oval(38, 23, 2, 4, aqua)
 }

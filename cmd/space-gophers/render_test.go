@@ -213,6 +213,28 @@ func TestShelterDamageSequence(t *testing.T) {
 	}
 }
 
+func TestFontMasks(t *testing.T) {
+	const background color = 0x123456
+	glyph := newArtwork(5, 7)
+	for c, font := range fonts {
+		for ch, mask := range letters {
+			glyph.Clear(background)
+			glyph.DrawSprite(0, 0, font[ch], 1)
+			for y, row := range mask {
+				for x := range 5 {
+					want := background
+					if row&(16>>x) != 0 {
+						want = c
+					}
+					if got := glyph.GetPixel(x, y); got != want {
+						t.Fatalf("glyph %q in %#06x at (%d,%d): got %#06x, want %#06x", rune(ch), c, x, y, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestHUDAllocations(t *testing.T) {
 	p := testScreen(t)
 	g := startGame()

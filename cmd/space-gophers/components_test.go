@@ -7,8 +7,7 @@ import (
 	graphics "github.com/cliffom/turbo-graphics"
 )
 
-// Rebuild all 328 sprites created from rows and palettes at startup.
-// Procedural artwork captured with Canvas.Sprite is a separate workload.
+// Rebuild the 301 colored glyphs and 27 sprites made from rows and palettes.
 func BenchmarkMakeBuiltinSprites(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
@@ -18,6 +17,13 @@ func BenchmarkMakeBuiltinSprites(b *testing.B) {
 		makeHearts()
 		makeShots()
 		makeBrickRows()
+	}
+}
+
+func BenchmarkMakeFonts(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		makeFonts()
 	}
 }
 

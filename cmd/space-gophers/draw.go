@@ -143,7 +143,7 @@ func (p pen) hearts(lives int) {
 
 func (p pen) hud(g *game) {
 	p.box(0, 0, width, 32, ink)
-	p.box(0, 31, width, 1, 0x433774)
+	p.line(0, 31, width-1, 31, 0x433774)
 	p.text(29, 12, 2, "SCORE", aqua)
 	p.number(79, 10, 3, g.score, 6, ice)
 	p.text(142, 12, 2, "BEST", lilac)
@@ -153,7 +153,7 @@ func (p pen) hud(g *game) {
 	p.text(387, 12, 2, "LIVES", lilac)
 	p.hearts(g.lives)
 	p.box(0, 328, width, 32, ink)
-	p.box(0, 328, width, 1, 0x6f538a)
+	p.line(0, 328, width-1, 328, 0x6f538a)
 	p.text(29, 341, 2, "PULSE", aqua)
 	for i := range pulseCost {
 		c := color(0x3a315d)
