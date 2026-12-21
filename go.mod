@@ -14,6 +14,6 @@ require (
 	github.com/hajimehoshi/ebiten/v2 v2.10.7 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	golang.org/x/image v0.45.0 // indirect
-	golang.org/x/sync v0.22.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
 )
