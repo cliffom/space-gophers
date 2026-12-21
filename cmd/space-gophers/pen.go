@@ -1,20 +1,42 @@
 package main
 
-import graphics "github.com/cliffom/turbo-graphics"
+import (
+	"image"
+
+	graphics "github.com/cliffom/turbo-graphics"
+)
 
 type color = graphics.Color
 
+// A surface draws in logical pixels relative to its own origin.
+type surface struct{ *graphics.Canvas }
+
+func (s surface) view(x0, y0, x1, y1 int) surface {
+	c, err := s.View(image.Rect(x0*scale, y0*scale, x1*scale, y1*scale))
+	if err != nil {
+		panic(err)
+	}
+	return surface{c}
+}
+
+const hudHeight = 32
+
 type pen struct {
-	*graphics.Canvas
-	ridges *mountainCache
-	covers *[coverCount]shelterCache
+	surface
+	status, banner surface
+	ridges         *mountainCache
+	covers         *[coverCount]shelterCache
 }
 
 func newPen(screen *graphics.Canvas) pen {
+	full := surface{screen}
+	status := full.view(0, height-hudHeight, width, height)
 	p := pen{
-		Canvas: screen,
-		ridges: &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)},
-		covers: new([coverCount]shelterCache),
+		surface: full,
+		status:  status,
+		banner:  status.view(242, 2, width, hudHeight),
+		ridges:  &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)},
+		covers:  new([coverCount]shelterCache),
 	}
 	for i := range p.covers {
 		p.covers[i].art = newArtwork(coverCols*brick, coverRows*brick)
@@ -58,7 +80,7 @@ const (
 	flashGold color = 0xffeb9c
 )
 
-func (p pen) box(x, y, w, h int, c color) {
+func (p surface) box(x, y, w, h int, c color) {
 	if w <= 0 || h <= 0 {
 		return
 	}
@@ -69,7 +91,7 @@ func (p pen) dot(x, y int, c color) { p.line(x, y, x, y, c) }
 
 // At 2×, the square stroke extends right and down from each endpoint,
 // covering one logical pixel through both ends of an axis-aligned line.
-func (p pen) line(x0, y0, x1, y1 int, c color) {
+func (p surface) line(x0, y0, x1, y1 int, c color) {
 	p.LineWithStyle(x0*scale, y0*scale, x1*scale, y1*scale, graphics.LineStyle{Width: scale}, c)
 }
 
@@ -138,7 +160,7 @@ func makeFonts() map[color]*bitmapFont {
 }
 
 // Text size is in physical pixels, allowing half steps on the logical grid.
-func (p pen) text(cx, y, size int, s string, c color) {
+func (p surface) text(cx, y, size int, s string, c color) {
 	font := fonts[c]
 	x := cx*scale - (len(s)*6-1)*size/2
 	for i := range len(s) {

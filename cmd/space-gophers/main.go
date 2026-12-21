@@ -62,8 +62,9 @@ func (a *animation) draw() {
 	a.redraw = false
 	a.game.draw(a.pen)
 	if a.autoplay {
-		a.pen.box(242, 330, 238, 30, ink)
-		a.pen.text(366, 341, 2, "DEMO     M  "+soundAction(a.game.muted)+"     ESC  QUIT", lilac)
+		banner := a.pen.banner
+		banner.Clear(ink)
+		banner.text(124, 11, 2, "DEMO     M  "+soundAction(a.game.muted)+"     ESC  QUIT", lilac)
 	}
 }
 

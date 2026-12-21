@@ -108,7 +108,7 @@ func makeSaucers() [3]*graphics.Sprite {
 	// the five running lights cycle through their three patterns.
 	const x, y = 16, 9
 	art := newArtwork(2*x*scale, 2*y*scale)
-	p := pen{Canvas: art.Canvas}
+	p := surface{art.Canvas}
 	for phase := range poses {
 		art.ClearTransparent()
 		p.FillEllipse(x*scale, y*scale, 16, 15, aqua)

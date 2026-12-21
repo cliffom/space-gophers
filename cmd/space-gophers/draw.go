@@ -142,8 +142,8 @@ func (p pen) hearts(lives int) {
 }
 
 func (p pen) hud(g *game) {
-	p.box(0, 0, width, 32, ink)
-	p.line(0, 31, width-1, 31, 0x433774)
+	p.box(0, 0, width, hudHeight, ink)
+	p.line(0, hudHeight-1, width-1, hudHeight-1, 0x433774)
 	p.text(29, 12, 2, "SCORE", aqua)
 	p.number(79, 10, 3, g.score, 6, ice)
 	p.text(142, 12, 2, "BEST", lilac)
@@ -152,9 +152,11 @@ func (p pen) hud(g *game) {
 	p.number(312, 10, 3, g.wave, 2, ice)
 	p.text(387, 12, 2, "LIVES", lilac)
 	p.hearts(g.lives)
-	p.box(0, 328, width, 32, ink)
-	p.line(0, 328, width-1, 328, 0x6f538a)
-	p.text(29, 341, 2, "PULSE", aqua)
+
+	bar := p.status
+	bar.Clear(ink)
+	bar.line(0, 0, width-1, 0, 0x6f538a)
+	bar.text(29, 13, 2, "PULSE", aqua)
 	for i := range pulseCost {
 		c := color(0x3a315d)
 		if g.power > 0 {
@@ -164,14 +166,14 @@ func (p pen) hud(g *game) {
 		} else if i < g.charge {
 			c = gold
 		}
-		p.box(55+i*10, 340, 8, 9, c)
+		bar.box(55+i*10, 12, 8, 9, c)
 	}
 	if g.power > 0 {
-		p.text(175, 341, 2, "TWIN FIRE", aqua)
+		bar.text(175, 13, 2, "TWIN FIRE", aqua)
 	} else if g.charge == pulseCost {
-		p.text(175, 341, 2, "SHIFT!", gold)
+		bar.text(175, 13, 2, "SHIFT!", gold)
 	}
-	p.text(368, 341, 2, "P  PAUSE    H  HELP    M  "+soundAction(g.muted), lilac)
+	bar.text(368, 13, 2, "P  PAUSE    H  HELP    M  "+soundAction(g.muted), lilac)
 }
 
 // The HUD pads to two or six digits. Floating scores use zero for no padding.

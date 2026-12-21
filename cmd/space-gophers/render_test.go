@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"flag"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -33,6 +35,61 @@ func newFrame() *image.RGBA {
 	return image.NewRGBA(image.Rect(0, 0, width*scale, height*scale))
 }
 
+// Run the same pixel checks on the standalone screen and two views with
+// padding on every side. Only the standalone screen generates fixtures.
+func checkScreens(t *testing.T, update bool, check func(*testing.T, pen, func() *image.RGBA)) {
+	p := testScreen(t)
+	frame := newFrame()
+	check(t, p, func() *image.RGBA {
+		p.ReadPixels(frame.Pix)
+		return frame
+	})
+	if update || *capture != "" {
+		return
+	}
+
+	for _, name := range []string{"offset", "nested"} {
+		t.Run(name, func(t *testing.T) {
+			bounds := frame.Bounds().Add(image.Pt(7, 9))
+			root, err := graphics.New(bounds.Max.X+14, bounds.Max.Y+13)
+			if err != nil {
+				t.Fatal(err)
+			}
+			root.Clear(0x123456)
+			parent, local := root, bounds
+			if name == "nested" {
+				outer := image.Rectangle{Max: root.Size()}.Inset(2)
+				parent, err = root.View(outer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				local = bounds.Sub(outer.Min)
+			}
+			view, err := parent.View(local)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// The root must contain the view at its exact offset and the
+			// original guard pixels everywhere else, including row padding.
+			want := image.NewRGBA(image.Rectangle{Max: root.Size()})
+			root.ReadPixels(want.Pix)
+			got := make([]byte, len(want.Pix))
+			index := 0
+			check(t, newPen(view), func() *image.RGBA {
+				view.ReadPixels(frame.Pix)
+				draw.Draw(want, bounds, frame, image.Point{}, draw.Src)
+				root.ReadPixels(got)
+				if !bytes.Equal(got, want.Pix) {
+					t.Fatalf("frame %d: parent pixels differ inside or around %v", index, bounds)
+				}
+				index++
+				return frame
+			})
+		})
+	}
+}
+
 func save(t *testing.T, name string, im *image.RGBA) {
 	t.Helper()
 	f, err := os.Create(filepath.Join(*capture, name+".png"))
@@ -46,12 +103,14 @@ func save(t *testing.T, name string, im *image.RGBA) {
 }
 
 func TestRenderHashes(t *testing.T) {
-	p := testScreen(t)
-	im := newFrame()
+	checkScreens(t, *updateHashes, checkRenderHashes)
+}
+
+func checkRenderHashes(t *testing.T, p pen, readFrame func() *image.RGBA) {
 	var g game
 	var hashes strings.Builder
 	record := func(name string) {
-		p.ReadPixels(im.Pix)
+		im := readFrame()
 		if *capture != "" {
 			save(t, name, im)
 		}
@@ -84,8 +143,7 @@ func TestRenderHashes(t *testing.T) {
 		}
 		if *capture != "" && i < 720 && i%3 == 0 {
 			g.draw(p)
-			p.ReadPixels(im.Pix)
-			save(t, fmt.Sprintf("play%03d", i/3), im)
+			save(t, fmt.Sprintf("play%03d", i/3), readFrame())
 		}
 	}
 	g.end()

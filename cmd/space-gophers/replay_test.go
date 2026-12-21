@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"flag"
 	"fmt"
+	"image"
 	"os"
 	"strings"
 	"testing"
@@ -22,6 +23,10 @@ func TestFullReplay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping full pixel replay in short mode")
 	}
+	checkScreens(t, *updateReplay, checkReplay)
+}
+
+func checkReplay(t *testing.T, p pen, readFrame func() *image.RGBA) {
 	const path = "testdata/replay_hashes.txt"
 	var want []string
 	if !*updateReplay {
@@ -35,13 +40,11 @@ func TestFullReplay(t *testing.T) {
 		}
 	}
 
-	p := testScreen(t)
-	im := newFrame()
 	var output strings.Builder
 	frame := 0
 	check := func(label string, index int) {
 		t.Helper()
-		p.ReadPixels(im.Pix)
+		im := readFrame()
 		line := fmt.Sprintf("%s %d %x", label, index, sha256.Sum256(im.Pix))
 		if *updateReplay {
 			fmt.Fprintln(&output, line)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -95,19 +96,28 @@ func TestDemoBanner(t *testing.T) {
 	clock := testClock(t, &a, a.draw)
 	clock.Reset(frameTime(0))
 	want := testScreen(t)
+	gotFrame, wantFrame := newFrame(), newFrame()
 	check := func(muted bool, label string) {
 		t.Helper()
 		if a.game.muted != muted {
 			t.Fatalf("muted=%v, want %v", a.game.muted, muted)
 		}
-		want.Clear(ink)
+		// Draw the original screen-space overlay independently so this also
+		// catches a misplaced banner or damage to the rest of the HUD.
+		a.game.draw(want)
+		want.box(242, 330, 238, 30, ink)
 		want.text(366, 341, 2, label, lilac)
-		for y := 330 * scale; y < height*scale; y++ {
-			for x := 242 * scale; x < width*scale; x++ {
-				if a.pen.GetPixel(x, y) != want.GetPixel(x, y) {
-					t.Fatalf("demo banner %q differs at (%d,%d)", label, x, y)
-				}
-			}
+		a.pen.ReadPixels(gotFrame.Pix)
+		want.ReadPixels(wantFrame.Pix)
+		if !bytes.Equal(gotFrame.Pix, wantFrame.Pix) {
+			t.Fatalf("demo frame differs with banner %q", label)
+		}
+		allocs := testing.AllocsPerRun(10, func() {
+			a.redraw = true
+			a.draw()
+		})
+		if allocs != 0 {
+			t.Fatalf("got %g allocations redrawing demo with banner %q, want zero", allocs, label)
 		}
 	}
 	clock.Frame(frameTime(17), keys())
