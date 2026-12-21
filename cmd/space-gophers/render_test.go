@@ -293,6 +293,23 @@ func TestFontMasks(t *testing.T) {
 	}
 }
 
+func TestTitleScreenAllocations(t *testing.T) {
+	p := testScreen(t)
+	for _, muted := range []bool{false, true} {
+		allocs := testing.AllocsPerRun(1, func() {
+			g := game{mode: title, muted: muted}
+			// Measure four seconds together so even one allocation is visible.
+			for range 4 * updateRate {
+				g.update(controls{})
+				g.draw(p)
+			}
+		})
+		if allocs != 0 {
+			t.Errorf("got %g allocations animating the title screen (muted=%v), want zero", allocs, muted)
+		}
+	}
+}
+
 func TestHUDAllocations(t *testing.T) {
 	p := testScreen(t)
 	g := startGame()

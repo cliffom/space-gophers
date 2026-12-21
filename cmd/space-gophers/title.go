@@ -111,15 +111,24 @@ func (p pen) titleScreen(g *game) {
 	d := t / 14 % 3
 	p.text(159+d, 239, 3, ">", coral)
 	p.text(321-d, 239, 3, "<", coral)
-	p.centered(265, 2, "H  HELP     M  "+soundAction(g.muted)+"     ESC  QUIT", ice)
+
+	// Let the compiler build both hints so redrawing the title doesn't allocate.
+	const prefix, suffix = "H  HELP     M  ", "     ESC  QUIT"
+	hint := prefix + muteLabel + suffix
+	if g.muted {
+		hint = prefix + unmuteLabel + suffix
+	}
+	p.centered(265, 2, hint, ice)
 	p.status.centered(9, 2, "POWERED BY TURBO GRAPHICS", lilac)
 }
 
+const muteLabel, unmuteLabel = "MUTE", "UNMUTE"
+
 func soundAction(muted bool) string {
 	if muted {
-		return "UNMUTE"
+		return unmuteLabel
 	}
-	return "MUTE"
+	return muteLabel
 }
 
 type pilotPose struct{ blink, lit bool }
