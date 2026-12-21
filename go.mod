@@ -15,5 +15,5 @@ require (
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
