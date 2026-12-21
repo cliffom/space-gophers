@@ -1,5 +1,7 @@
 # Space Gophers
 
+[![Go checks](https://github.com/cliffom/space-gophers/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/cliffom/space-gophers/actions/workflows/check.yml)
+
 Fly a gopher through a bug invasion in this fixed-screen arcade shooter written in Go. Like [Gotris](https://github.com/cliffom/gotris), it doubles as a playable demo of [Turbo Graphics](https://github.com/cliffom/turbo-graphics#first-drawing).
 
 [![Space Gophers title screen with a gopher pilot above a mountain range](docs/images/space-gophers.png)](docs/gameplay.md)
