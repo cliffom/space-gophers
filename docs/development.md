@@ -24,29 +24,29 @@ The gameplay benchmark measures one simulation tick and a full redraw, cycling t
 
 ### Turbo Graphics reference baseline
 
-The Space Gophers tag [`turbo-graphics-v0.21.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.0-baseline) records [commit `83fb073`](https://github.com/cliffom/space-gophers/commit/83fb073511880db5e39fc14b39b8c496ebe84076) with [Turbo Graphics v0.21.0](https://github.com/cliffom/turbo-graphics/releases/tag/v0.21.0). It preserves the game code, dependency versions and [reference pixels](#pixel-references). Measure both builds on the same machine with the same Go toolchain.
+The [`turbo-graphics-v0.21.2-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) preserves the game code, [reference pixels](#pixel-references) and dependencies used with [Turbo Graphics v0.21.2](https://github.com/cliffom/turbo-graphics/releases/tag/v0.21.2). Measure both builds on the same machine with the same Go toolchain.
 
-From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.21.0-baseline`. Run the following examples in the same shell.
+From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.21.2-baseline`. Run the following examples in the same shell.
 
 ```sh
-tag=turbo-graphics-v0.21.0-baseline
+tag=turbo-graphics-v0.21.2-baseline
 results=$(mktemp -d)
 baseline="$results/baseline"
 git worktree add --detach "$baseline" "$tag"
 GOWORK=off make -C "$baseline" verify-pixels
 ```
 
-The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched. See the [v0.17.0 and v0.21.0 benchmark results](#v0170-vs-v0210-benchmarks) for the measured changes in rendering time and allocations.
+The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched. See the [three-way baseline comparison](#three-way-baseline-comparison) for the measured changes in rendering time and allocations.
 
 #### Compare a Turbo Graphics upgrade
 
-Run the [comparison script](#checking-a-turbo-graphics-upgrade) from the tagged worktree to hold the game code and hashes fixed. It uses the version in that worktree's `go.mod` as the baseline. Start with a one-round control that uses v0.21.0 on both sides.
+Run the [comparison script](#checking-a-turbo-graphics-upgrade) from the tagged worktree to hold the game code and hashes fixed. It uses the version in that worktree's `go.mod` as the baseline. Start with a one-round control that uses v0.21.2 on both sides.
 
 ```sh
-make -C "$baseline" compare-graphics GRAPHICS=v0.21.0 ROUNDS=1
+make -C "$baseline" compare-graphics GRAPHICS=v0.21.2 ROUNDS=1
 ```
 
-For a release comparison, replace `v0.21.0` with the candidate **library version** and omit `ROUNDS=1` for six alternating pairs. For a sibling Turbo Graphics checkout, pass an absolute path because `make -C` changes directories.
+For a release comparison, replace `v0.21.2` with the candidate **library version** and omit `ROUNDS=1` for six alternating pairs. For a sibling Turbo Graphics checkout, pass an absolute path because `make -C` changes directories.
 
 ```sh
 make -C "$baseline" compare-graphics GRAPHICS="$PWD/../turbo-graphics"
@@ -56,7 +56,7 @@ Both builds must match the tagged pixels before timing starts. In the printed re
 
 #### Compare changes to Space Gophers
 
-If the renderer or game code also changed, run each checkout with its own dependencies. Check both [pixel reference files](#pixel-references) against the v0.21.0 tag. Review any intentional visual changes before comparing timings.
+If the renderer or game code also changed, run each checkout with its own dependencies. Check both [pixel reference files](#pixel-references) against the v0.21.2 tag. Review any intentional visual changes before comparing timings.
 
 ```sh
 git diff --exit-code "$tag" -- cmd/space-gophers/testdata
@@ -78,6 +78,103 @@ fi
 git worktree remove "$baseline"
 echo "$results"
 ```
+
+### Three-way baseline comparison
+
+**v0.21.2 recovered the text and HUD losses from v0.21.0.** In the ten-round repeat, drawing the HUD took 1.56 µs less than on v0.21.0 and 1.12 µs less than on v0.17.0. A full gameplay tick and redraw took 1.76 µs less than on v0.21.0, about 0.011% of a 60 Hz frame budget.
+
+We ran [v0.17.0](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline), [v0.21.0](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.0-baseline) and [v0.21.2](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) together. The last two have identical game code, benchmarks and reference files, so that comparison isolates the graphics upgrade. The v0.17.0 game used colored glyph sprites and drew its score without the later fit check. The [earlier two-way run](#v0170-vs-v0210-benchmarks) is preserved below.
+
+These are the **ten-round medians**. Both change columns compare v0.21.2 with the indicated baseline. A negative percentage means less time.
+
+| Benchmark | v0.17.0 | v0.21.0 | v0.21.2 | vs v0.17.0 | vs v0.21.0 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Text` | 347.55 ns | 464.65 ns | 325.15 ns | -6.45% | -30.02% |
+| `HUDNumbers` | 566.45 ns | 846.65 ns | 527.70 ns | -6.84% | -37.67% |
+| `HUD` | 10.47 µs | 10.91 µs | 9.34 µs | -10.73% | -14.34% |
+| `Title` | 111.58 µs | 114.68 µs | 111.42 µs | inconclusive | -2.84% |
+| `Gameplay` | 84.37 µs | 84.62 µs | 82.86 µs | -1.79% | -2.08% |
+| `GameplayFixedWave` | 84.15 µs | 84.47 µs | 82.48 µs | -1.98% | -2.35% |
+| `FullWave/Reused` | 157.96 ms | 158.70 ms | 155.79 ms | -1.37% | -1.83% |
+| `SkyGradient` | 42.87 µs | 42.86 µs | 43.36 µs | +1.16% | +1.18% |
+| `Mountains/Refresh` | 53.81 µs | 53.65 µs | 54.30 µs | +0.91% | +1.20% |
+
+The [upstream optimizations](https://github.com/cliffom/turbo-graphics/blob/v0.21.2/docs/OPTIMIZATION.md) apply directly to the 3× score digits and the two 960×64 HUD clears. The sky uses 90 shallow 960×8 bands, which still use row copies.
+
+**Allocations.** All 47 cases had identical bytes and allocations per operation on v0.21.0 and v0.21.2. Each fresh wave used 1,280 bytes in eight allocations. Every warmed wave used zero bytes and zero allocations. Building the font used 2,144 bytes in 45 allocations on both newer builds, down from 66,281 bytes in 615 allocations on v0.17.0.
+
+**Pixels.** All three builds matched the same 2,074 replay hashes on standalone, offset and nested canvases. The 11 reference scenes also passed on each canvas. A separate byte comparison of the 11 scenes and four quit-prompt states found identical RGBA output on v0.21.0 and v0.21.2. Compared with v0.17.0, only the approved inner border pixels changed in help (2,408 pixels), pause (1,652) and game over (1,732). No reference files changed in this upgrade.
+
+#### Interpreting the full suite
+
+The six-round run measured 30.01% less time for text, 38.78% less for HUD numbers and 13.22% less for the HUD versus v0.21.0 (each p = 0.002). The initial fixed-wave and warmed-wave differences were inconclusive (p = 0.093 and 0.065). Both improved in the repeat (p < 0.001). We kept all samples, including a 236.37 µs fixed-wave tick average on v0.17.0 that widened its interval.
+
+Mountain refresh took 0.64% longer in the full run and 1.20% longer on repeat. The full mountain cycle took 4.12% less time in the full run. The sky gradient difference was inconclusive initially, then rose 1.18% (p = 0.003). These two repeat costs, 0.65 µs per refresh and 0.51 µs per gradient, fall below both [Turbo Graphics investigation thresholds](https://github.com/cliffom/turbo-graphics/blob/v0.21.2/docs/CONTRIBUTING.md#performance-regression-review) of 5% and 0.20 ms per frame. Several clock operations still cost more than on v0.17.0. We found no significant change in those update-only timings from v0.21.0 to v0.21.2.
+
+The [full results](benchmarks-v0.21.2.csv) cover 46 benchmarks plus `GameplayFixedWave`, a separate `Gameplay` run over exactly 1,882 ticks. It measures time per tick. `FullWave/Reused` measures the entire wave with warmed slices. These workloads overlap, so their savings do not add up.
+
+We ran the three game snapshots with their pinned modules on an Apple M4 Max on AC power (macOS 27.2.1 arm64, Go 1.27.5, `GOMAXPROCS=1`, cgo off). Each binary passed its own tests and ran one discarded 100 ms warm-up per timed benchmark. The full suite used 450 ms per timed case and all six permutations of build order, for 846 samples including the fixed waves. We then repeated seven cases in ten rounds at 250 ms per case. A final ten rounds rechecked the fixed wave and mountain refresh separately. The two follow-ups added 270 samples. These are offscreen CPU timings. They exclude presentation, device polling and audio playback.
+
+The CSV reports medians per operation, all three pairwise changes and two-sided p-values from `benchstat` (`331cfee220ce`). Each CI column gives the larger distance from the median to either end of its 95% confidence interval as a rounded percentage. Treat p ≥ 0.05 as inconclusive and small isolated differences across the suite with caution.
+
+<details>
+<summary>Reproduce the three-way comparison</summary>
+
+Fetch the three Space Gophers tags, then run this Bash block from the repository root. Each test binary reads its own reference files. Keep the timed, fixed-wave and confirmation samples in separate files. The optional `benchstat` commands compare each pair.
+
+```bash
+(
+  set -euo pipefail
+  export GOWORK=off GOMAXPROCS=1 CGO_ENABLED=0 GOFLAGS='' LC_ALL=C
+  out=$(mktemp -d)
+  echo "$out"
+  versions=(0.17.0 0.21.0 0.21.2)
+  orders=(012 210 120 021 201 102)
+  sample() (
+    cd "$out/$1/cmd/space-gophers"
+    "$out/$1.test" -test.run '^$' -test.bench "$2" -test.benchmem -test.benchtime="$3"
+  )
+  for v in "${versions[@]}"; do
+    mkdir "$out/$v"
+    git archive "turbo-graphics-v$v-baseline" | tar -xf - -C "$out/$v"
+    (
+      cd "$out/$v/cmd/space-gophers"
+      go test -mod=readonly -c -o "$out/$v.test" .
+      "$out/$v.test" -test.v > "$out/$v-tests.txt"
+    )
+  done
+  for v in "${versions[@]}"; do sample "$v" . 100ms > /dev/null; done
+  filter='^Benchmark(Text|HUDNumbers|HUD|Title|Gameplay|SkyGradient)$|^BenchmarkFullWave$/^Reused$'
+  for series in full repeat recheck; do
+    rounds=6
+    if [[ $series != full ]]; then rounds=10; fi
+    for ((i=0; i<rounds; i++)); do
+      order=${orders[i%6]}
+      for j in 0 1 2; do
+        v=${versions[${order:j:1}]}
+        if [[ $series == full ]]; then
+          sample "$v" . 450ms >> "$out/$v-full.txt"
+          sample "$v" '^BenchmarkGameplay$' 1882x >> "$out/$v-wave.txt"
+        elif [[ $series == recheck ]]; then
+          sample "$v" '^BenchmarkGameplay$' 1882x >> "$out/$v-checkwave.txt"
+          sample "$v" '^BenchmarkMountains$/^Refresh$' 250ms >> "$out/$v-refresh.txt"
+        else
+          sample "$v" "$filter" 250ms >> "$out/$v-repeat.txt"
+        fi
+      done
+    done
+  done
+  if command -v benchstat >/dev/null; then
+    cd "$out"
+    for s in full wave repeat checkwave refresh; do
+      benchstat "0.17.0-$s.txt" "0.21.0-$s.txt" "0.21.2-$s.txt"
+      benchstat "0.21.0-$s.txt" "0.21.2-$s.txt"
+    done
+  fi
+)
+```
+
+</details>
 
 ### v0.17.0 vs v0.21.0 benchmarks
 
@@ -343,7 +440,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 ### Checking a Turbo Graphics upgrade
 
-For a fixed comparison, use the [v0.21.0 reference baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
+For a fixed comparison, use the [v0.21.2 reference baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 

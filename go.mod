@@ -3,7 +3,7 @@ module github.com/cliffom/space-gophers
 go 1.27.5
 
 require (
-	github.com/cliffom/turbo-graphics v0.21.0
+	github.com/cliffom/turbo-graphics v0.21.2
 	github.com/ebitengine/oto/v3 v3.5.1
 )
 

@@ -36,7 +36,7 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 ## Turbo Graphics reference baseline
 
-The [`turbo-graphics-v0.21.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.0-baseline) pins Space Gophers at [`83fb073`](https://github.com/cliffom/space-gophers/commit/83fb073511880db5e39fc14b39b8c496ebe84076) with Turbo Graphics v0.21.0. It uses a shared bitmap font, one-pixel pulse rings and two-pixel panel borders. Title animation and warmed gameplay remain allocation-free.
+The [`turbo-graphics-v0.21.2-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) pins the game to Turbo Graphics v0.21.2. It preserves the v0.21.0 artwork, one-pixel pulse rings and two-pixel panel borders. See the [three-way benchmark comparison](docs/development.md#three-way-baseline-comparison) for rendering times and allocations.
 
 Run `make verify-pixels` to check the current checkout. For future upgrades, [compare pixels, timings and allocations against the tag](docs/development.md#turbo-graphics-reference-baseline) in a separate worktree so you can keep working on your branch.
 
