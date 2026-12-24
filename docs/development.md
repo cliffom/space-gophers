@@ -24,29 +24,29 @@ The gameplay benchmark measures one simulation tick and a full redraw, cycling t
 
 ### Turbo Graphics reference baseline
 
-The Space Gophers tag [`turbo-graphics-v0.17.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline) records [commit `7283037`](https://github.com/cliffom/space-gophers/commit/7283037b1ba9994bb80767494d48a970d657b56b) with [Turbo Graphics v0.17.0](https://github.com/cliffom/turbo-graphics/releases/tag/v0.17.0). It preserves the game code, dependency versions and [reference pixels](#pixel-references). Measure both builds on the same machine with the same Go toolchain.
+The Space Gophers tag [`turbo-graphics-v0.21.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.0-baseline) records [commit `83fb073`](https://github.com/cliffom/space-gophers/commit/83fb073511880db5e39fc14b39b8c496ebe84076) with [Turbo Graphics v0.21.0](https://github.com/cliffom/turbo-graphics/releases/tag/v0.21.0). It preserves the game code, dependency versions and [reference pixels](#pixel-references). Measure both builds on the same machine with the same Go toolchain.
 
-From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.17.0-baseline`. Run the following examples in the same shell.
+From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.21.0-baseline`. Run the following examples in the same shell.
 
 ```sh
-tag=turbo-graphics-v0.17.0-baseline
+tag=turbo-graphics-v0.21.0-baseline
 results=$(mktemp -d)
 baseline="$results/baseline"
 git worktree add --detach "$baseline" "$tag"
 GOWORK=off make -C "$baseline" verify-pixels
 ```
 
-The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched.
+The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched. Compared with the [v0.17.0 baseline](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline), all replay frames and the one-pixel pulse rings are unchanged. Only the help, pause and game-over scenes differ. Each panel border gained one pixel on the inside.
 
 #### Compare a Turbo Graphics upgrade
 
-Run the [comparison script](#checking-a-turbo-graphics-upgrade) from the tagged worktree to hold the game code and hashes fixed. It uses the version in that worktree's `go.mod` as the baseline. Start with a one-round control that uses v0.17.0 on both sides.
+Run the [comparison script](#checking-a-turbo-graphics-upgrade) from the tagged worktree to hold the game code and hashes fixed. It uses the version in that worktree's `go.mod` as the baseline. Start with a one-round control that uses v0.21.0 on both sides.
 
 ```sh
-make -C "$baseline" compare-graphics GRAPHICS=v0.17.0 ROUNDS=1
+make -C "$baseline" compare-graphics GRAPHICS=v0.21.0 ROUNDS=1
 ```
 
-For a release comparison, replace `v0.17.0` with the candidate **library version** and omit `ROUNDS=1` for six alternating pairs. For a sibling Turbo Graphics checkout, pass an absolute path because `make -C` changes directories.
+For a release comparison, replace `v0.21.0` with the candidate **library version** and omit `ROUNDS=1` for six alternating pairs. For a sibling Turbo Graphics checkout, pass an absolute path because `make -C` changes directories.
 
 ```sh
 make -C "$baseline" compare-graphics GRAPHICS="$PWD/../turbo-graphics"
@@ -56,11 +56,10 @@ Both builds must match the tagged pixels before timing starts. In the printed re
 
 #### Compare changes to Space Gophers
 
-If the renderer or game code also changed, run each checkout with its own dependencies. The v0.21.0 migration kept every replay hash and the one-pixel pulse rings. The help, pause and game-over scenes gained a second pixel on the inside of each panel border. Only those three scene hashes should differ from the v0.17.0 tag.
+If the renderer or game code also changed, run each checkout with its own dependencies. Check both [pixel reference files](#pixel-references) against the v0.21.0 tag. Review any intentional visual changes before comparing timings.
 
 ```sh
-git diff --exit-code "$tag" -- cmd/space-gophers/testdata/replay_hashes.txt
-git diff "$tag" -- cmd/space-gophers/testdata/render_hashes.txt
+git diff --exit-code "$tag" -- cmd/space-gophers/testdata
 GOWORK=off make verify-pixels
 GOWORK=off make -C "$baseline" bench-wave > "$results/before.txt"
 GOWORK=off make bench-wave > "$results/after.txt"
@@ -205,11 +204,11 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 ### Checking a Turbo Graphics upgrade
 
-For a fixed v0.17.0 comparison even after the game moves on, use the [tagged reference baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
+For a fixed comparison, use the [v0.21.0 reference baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must support `NewBitmapFace` (v0.21.0 or later). For v0.17.0 through v0.20.0, run the comparison from the tagged baseline. For older releases, build the corresponding game revision separately, such as `4eb7ea1` for v0.16.0, `6e1167c` for v0.11.2, `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must support `NewBitmapFace` (v0.21.0 or later). For v0.17.0 through v0.20.0, run the comparison from [`turbo-graphics-v0.17.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline). For older releases, build the corresponding game revision separately, such as `4eb7ea1` for v0.16.0, `6e1167c` for v0.11.2, `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-graphics)" ROUNDS=1

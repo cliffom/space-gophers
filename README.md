@@ -36,7 +36,7 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 ## Turbo Graphics reference baseline
 
-The [`turbo-graphics-v0.17.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline) pins Space Gophers at [`7283037`](https://github.com/cliffom/space-gophers/commit/7283037b1ba9994bb80767494d48a970d657b56b) with Turbo Graphics v0.17.0. It includes six reusable viewports and allocation-free title animation and warmed gameplay.
+The [`turbo-graphics-v0.21.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.0-baseline) pins Space Gophers at [`83fb073`](https://github.com/cliffom/space-gophers/commit/83fb073511880db5e39fc14b39b8c496ebe84076) with Turbo Graphics v0.21.0. It uses a shared bitmap font, one-pixel pulse rings and two-pixel panel borders. Title animation and warmed gameplay remain allocation-free.
 
 Run `make verify-pixels` to check the current checkout. For future upgrades, [compare pixels, timings and allocations against the tag](docs/development.md#turbo-graphics-reference-baseline) in a separate worktree so you can keep working on your branch.
 
@@ -48,7 +48,7 @@ Run `make verify-pixels` to check the current checkout. For future upgrades, [co
 | `make run` | Play from source |
 | `make demo` | Watch the first wave with sound |
 | `make test` | Run gameplay, rendering and fixed-rate timing tests |
-| `make verify-pixels` | Recheck the 2,074-frame replay, 11 reference scenes, screen transitions and demo banner without the test cache |
+| `make verify-pixels` | Recheck the 2,074-frame replay, 11 reference scenes, screen transitions, HUD numbers, quit prompt and demo banner without the test cache |
 | `make bench` | Measure frame time and allocations offscreen |
 | `make bench-input` | Check controls and benchmark [neutral and active input mapping](docs/development.md#input-mapping) |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |
