@@ -36,7 +36,7 @@ git worktree add --detach "$baseline" "$tag"
 GOWORK=off make -C "$baseline" verify-pixels
 ```
 
-The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched. Compared with the [v0.17.0 baseline](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline), all replay frames and the one-pixel pulse rings are unchanged. Only the help, pause and game-over scenes differ. Each panel border gained one pixel on the inside.
+The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched. See the [v0.17.0 and v0.21.0 benchmark results](#v0170-vs-v0210-benchmarks) for the measured changes in rendering time and allocations.
 
 #### Compare a Turbo Graphics upgrade
 
@@ -78,6 +78,145 @@ fi
 git worktree remove "$baseline"
 echo "$results"
 ```
+
+### v0.17.0 vs v0.21.0 benchmarks
+
+**Gameplay time held steady.** A tick and redraw took 84.04 µs on v0.17.0 and 84.00 µs on v0.21.0 over the same first wave. Both builds finished a warmed wave with zero heap allocations. Font construction took 96.3% less time, while drawing the full HUD took 0.47 µs more per frame.
+
+We compared the complete Space Gophers builds at [v0.17.0 (`7283037`)](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline) and [v0.21.0 (`83fb073`)](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.0-baseline). Each used its own pinned Turbo Graphics release. The measurements include changes to the game and the library. For a library-only comparison, [hold the game revision fixed](#compare-a-turbo-graphics-upgrade).
+
+Both test suites passed before timing. All 2,074 replay hashes matched across tags, including the one-pixel pulse rings. Of the 11 reference scenes, only help, pause and game over changed, each with a second pixel inside the panel border.
+
+On an Apple M4 Max (darwin/arm64, Go 1.27.5), we ran six pairs of the full suite with `-benchmem -benchtime=450ms`, alternating which build ran first. Each pair also included a separate `Gameplay` run of exactly 1,882 ticks per build, labeled `GameplayFixedWave` below. Times are **medians per operation**, with the minimum and maximum in parentheses. Change uses the unrounded medians. Negative means less time. All runs were offscreen and excluded window presentation, hardware polling and audio playback.
+
+| Gameplay and title | v0.17.0 | v0.21.0 | Change |
+| --- | ---: | ---: | ---: |
+| `Gameplay` | 83.86 µs (82.28–85.37) | 84.23 µs (84.00–85.04) | +0.44% |
+| `GameplayFixedWave` | 84.04 µs (83.24–86.50) | 84.00 µs (83.24–84.40) | -0.05% |
+| `FullWave/Fresh` | 157.75 ms (155.30–158.87) | 157.27 ms (157.01–163.27) | -0.31% |
+| `FullWave/Reused` | 157.71 ms (155.68–161.36) | 158.19 ms (156.60–161.59) | +0.31% |
+| `Title` | 111.99 µs (110.40–114.85) | 114.41 µs (113.61–115.28) | +2.16% |
+
+`Gameplay` cycles through the wave for the duration of the timed sample. `GameplayFixedWave` reports the cost per tick for one wave. The two `FullWave` rows measure the [entire wave](#full-wave-allocations). Go's `benchstat` found no significant difference in those four comparisons (all p ≥ 0.39). The animated title took 2.42 µs longer per frame. Treat small differences as estimates from one machine, especially across this many comparisons.
+
+#### Font construction and drawing
+
+| Construction and text | v0.17.0 | v0.21.0 | Change |
+| --- | ---: | ---: | ---: |
+| `MakeFonts` | 27.70 µs (26.81–30.03) | 1.02 µs (0.99–1.08) | -96.30% |
+| `MakeBuiltinSprites` | 35.67 µs (34.95–39.16) | 8.63 µs (8.52–8.74) | -75.81% |
+| `MakeBugSprites` | 1.65 µs (1.63–1.70) | 1.65 µs (1.63–1.68) | +0.33% |
+| `Text` | 336.40 ns (334.00–344.10) | 465.00 ns (461.40–469.40) | +38.23% |
+| `HUDNumbers` | 550.60 ns (542.60–564.40) | 852.90 ns (845.50–858.40) | +54.90% |
+| `HUD` | 10.24 µs (10.17–10.56) | 10.71 µs (10.38–10.88) | +4.62% |
+
+The [font constructor](../cmd/space-gophers/pen.go) now copies the glyph masks into one bitmap face. The old constructor built 301 colored sprites. `MakeBuiltinSprites` includes that font work plus the same 27 other sprites in both builds. These benchmarks exclude package initialization and the rest of startup.
+
+The same preformatted label and digits took 129 ns longer to draw. Formatting, measuring and drawing the three HUD numbers took 302 ns longer. The [HUD benchmark](../cmd/space-gophers/components_test.go) uses a score of 12,345, so it exercises the fit check at normal size. The tests cover shrinking longer values separately.
+
+#### Heap allocations
+
+| Heap per operation | v0.17.0 bytes | v0.21.0 bytes | v0.17.0 allocations | v0.21.0 allocations |
+| --- | ---: | ---: | ---: | ---: |
+| `FullWave/Fresh` | 1,280 | 1,280 | 8 | 8 |
+| `MakeFonts` | 66,281.5 | 2,144 | 615 | 45 |
+| `MakeBuiltinSprites` | 75,833.5 | 11,696 | 669 | 99 |
+| `MakeBugSprites` | 2,304 | 2,304 | 16 | 16 |
+
+The table lists median bytes and allocations per operation. All other cases had medians of **0 B/op and 0 allocs/op**. Three individual clock replays with drawing reported 1–6 B/op and zero whole allocations per operation. Per-tick averages can hide occasional allocations. Every fresh wave allocated 1,280 bytes in eight allocations for shots and bursts. Reusing those slices eliminated all eight in every sample.
+
+<details>
+<summary>Input, simulation, sprites, projectiles, scenery and caches (36 benchmarks)</summary>
+
+The [clock replays](#simulation-clock) cover 180 ticks each. At 120 Hz the updates alone took 2.62 µs longer in v0.21.0. With drawing included, `benchstat` found no significant difference at any of the three display rates. Input mapping increased by less than half a nanosecond per operation.
+
+| Input and simulation | v0.17.0 | v0.21.0 | Change |
+| --- | ---: | ---: | ---: |
+| `ReadInput/Neutral` | 13.12 ns (12.84–13.22) | 13.46 ns (13.32–13.75) | +2.59% |
+| `ReadInput/Active` | 13.07 ns (12.98–13.21) | 13.38 ns (13.23–13.50) | +2.33% |
+| `SimulationClock/Early` | 51.53 ns (49.58–53.09) | 58.11 ns (57.33–58.44) | +12.78% |
+| `SimulationClock/OneTick` | 91.55 ns (87.06–93.91) | 96.22 ns (95.91–97.41) | +5.10% |
+| `SimulationClock/CatchUp` | 157.85 ns (151.20–158.90) | 161.75 ns (159.20–163.80) | +2.47% |
+| `SimulationClock/LongGap` | 90.14 ns (86.47–91.54) | 95.24 ns (93.63–95.81) | +5.66% |
+| `SimulationClock/BufferedTap` | 135.80 ns (130.50–138.40) | 147.55 ns (144.80–148.50) | +8.65% |
+| `ClockReplay/30Hz/Updates` | 24.60 µs (23.75–25.25) | 25.11 µs (24.80–25.39) | +2.05% |
+| `ClockReplay/60Hz/Updates` | 28.17 µs (27.19–28.53) | 29.25 µs (28.80–29.57) | +3.83% |
+| `ClockReplay/120Hz/Updates` | 36.14 µs (34.65–36.95) | 38.76 µs (38.28–39.46) | +7.25% |
+| `ClockReplay/30Hz/WithDraw` | 8.29 ms (7.97–8.43) | 8.23 ms (8.19–8.27) | -0.74% |
+| `ClockReplay/60Hz/WithDraw` | 15.89 ms (15.43–15.99) | 15.97 ms (15.80–16.07) | +0.56% |
+| `ClockReplay/120Hz/WithDraw` | 15.83 ms (15.47–16.15) | 16.04 ms (15.88–16.52) | +1.32% |
+
+| Sprites and projectiles | v0.17.0 | v0.21.0 | Change |
+| --- | ---: | ---: | ---: |
+| `Swarm` | 7.91 µs (7.86–7.98) | 7.86 µs (7.80–7.99) | -0.70% |
+| `Ship` | 321.55 ns (315.20–324.90) | 324.50 ns (320.10–331.10) | +0.92% |
+| `Hearts` | 153.55 ns (149.90–155.20) | 153.85 ns (152.40–154.80) | +0.20% |
+| `Shots` | 114.90 ns (112.80–116.10) | 114.20 ns (113.10–116.80) | -0.61% |
+| `Projectiles/NormalLaser` | 31.12 ns (30.68–31.58) | 30.94 ns (30.80–31.15) | -0.59% |
+| `Projectiles/ChargedLaser` | 31.05 ns (30.61–31.51) | 30.97 ns (30.61–31.40) | -0.26% |
+| `Projectiles/EnemyShot` | 49.23 ns (48.74–49.94) | 48.99 ns (48.68–49.49) | -0.49% |
+| `Projectiles/FullWave` | 407.27 µs (404.48–416.54) | 407.12 µs (403.24–411.08) | -0.04% |
+| `Saucer` | 780.60 ns (776.40–784.70) | 779.70 ns (776.00–785.40) | -0.12% |
+| `Pilot` | 4.32 µs (4.27–4.33) | 4.35 µs (4.28–4.38) | +0.81% |
+| `TitleLettering` | 14.29 µs (14.14–14.41) | 14.40 µs (14.21–14.52) | +0.78% |
+
+| Scenery and caches | v0.17.0 | v0.21.0 | Change |
+| --- | ---: | ---: | ---: |
+| `SkyGradient` | 42.62 µs (41.60–44.18) | 42.90 µs (42.50–44.42) | +0.66% |
+| `Planet` | 1.45 µs (1.44–1.47) | 1.47 µs (1.44–1.49) | +0.89% |
+| `Moon/Gameplay` | 989.80 ns (983.50–1015.00) | 981.85 ns (975.90–997.00) | -0.80% |
+| `Moon/Title` | 1.58 µs (1.57–1.61) | 1.60 µs (1.58–1.64) | +0.85% |
+| `Mountains/DrawCanvas` | 9.55 µs (9.47–9.63) | 9.57 µs (9.50–9.78) | +0.24% |
+| `Mountains/Still` | 12.25 µs (12.05–12.90) | 12.34 µs (12.19–12.46) | +0.76% |
+| `Mountains/Scrolling` | 15.77 µs (15.54–16.36) | 15.81 µs (15.55–15.94) | +0.22% |
+| `Mountains/Refresh` | 54.39 µs (53.43–55.62) | 53.68 µs (53.58–53.85) | -1.30% |
+| `Mountains/FullCycle` | 13.30 ms (13.09–13.71) | 13.09 ms (13.04–13.15) | -1.58% |
+| `Shelters/Intact` | 1.50 µs (1.47–1.52) | 1.51 µs (1.48–1.54) | +0.73% |
+| `Shelters/Damaged` | 1.37 µs (1.34–1.40) | 1.40 µs (1.37–1.42) | +2.16% |
+| `Shelters/DamageSequence` | 2.68 ms (2.66–2.69) | 2.68 ms (2.68–2.78) | +0.29% |
+
+</details>
+
+<details>
+<summary>Repeat the six alternating pairs</summary>
+
+Run this Bash block from the repository root with both tags available locally. Each binary reads its own reference files. The temporary directory holds the two source snapshots, test logs and raw benchmark samples. Compare the timed files separately from the fixed-length files so the two `Gameplay` measurements stay distinct.
+
+```bash
+(
+  set -euo pipefail
+  export GOWORK=off
+  results=$(mktemp -d)
+  echo "$results"
+  for v in 17 21; do
+    mkdir "$results/$v"
+    git archive "turbo-graphics-v0.$v.0-baseline" | tar -x -C "$results/$v"
+    (
+      cd "$results/$v/cmd/space-gophers"
+      go test -mod=readonly -c -o "$results/$v.test" .
+      "$results/$v.test" -test.v > "$results/$v-tests.txt"
+    )
+  done
+  for round in {1..6}; do
+    order=(17 21)
+    if ((round % 2 == 0)); then order=(21 17); fi
+    for v in "${order[@]}"; do
+      cd "$results/$v/cmd/space-gophers"
+      "$results/$v.test" -test.run '^$' -test.bench . -test.benchmem \
+        -test.benchtime=450ms >> "$results/$v.txt"
+      "$results/$v.test" -test.run '^$' -test.bench '^BenchmarkGameplay$' \
+        -test.benchmem -test.benchtime=1882x >> "$results/$v-wave.txt"
+    done
+  done
+  if command -v benchstat >/dev/null; then
+    cd "$results"
+    benchstat 17.txt 21.txt
+    benchstat 17-wave.txt 21-wave.txt
+  fi
+)
+```
+
+</details>
 
 ### Input mapping
 
