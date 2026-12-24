@@ -117,7 +117,7 @@ func (p pen) star(x, y, r int, c color) {
 }
 
 // Seven rows of five bits, with a one-column gap between glyphs.
-var letters = [128][7]byte{
+var letters = map[rune][]byte{
 	'A': {14, 17, 17, 31, 17, 17, 17}, 'B': {30, 17, 17, 30, 17, 17, 30},
 	'C': {15, 16, 16, 16, 16, 16, 15}, 'D': {30, 17, 17, 17, 17, 17, 30},
 	'E': {31, 16, 16, 30, 16, 16, 31}, 'F': {31, 16, 16, 30, 16, 16, 16},
@@ -139,36 +139,17 @@ var letters = [128][7]byte{
 	'+': {0, 4, 4, 31, 4, 4, 0}, '-': {0, 0, 0, 31, 0, 0, 0},
 	'/': {1, 1, 2, 4, 8, 16, 16}, '.': {0, 0, 0, 0, 0, 6, 6},
 	'<': {2, 4, 8, 16, 8, 4, 2}, '>': {8, 4, 2, 1, 2, 4, 8},
-	'!': {4, 4, 4, 4, 4, 0, 4},
+	'!': {4, 4, 4, 4, 4, 0, 4}, '?': {14, 17, 1, 2, 4, 0, 4},
 }
 
-type bitmapFont [len(letters)]*graphics.Sprite
+var gameFont = makeFont()
 
-var fonts = makeFonts()
-
-// Expand each 5×7 mask once. All text sizes share the same colored glyphs.
-func makeFonts() map[color]*bitmapFont {
-	fonts := make(map[color]*bitmapFont)
-	for _, c := range []color{ink, ice, aqua, gold, coral, lilac, flashGold} {
-		fonts[c] = new(bitmapFont)
+func makeFont() graphics.BitmapFace {
+	f, err := graphics.NewBitmapFace(5, 7, 1, letters)
+	if err != nil {
+		panic(err)
 	}
-	glyph := newArtwork(5, 7)
-	for ch, mask := range letters {
-		if mask == [7]byte{} {
-			continue
-		}
-		style := graphics.FillStyle{Pattern: graphics.FillCustom}
-		for row, bits := range mask {
-			// The leftmost pixel of an eight-pixel fill pattern is bit 7.
-			style.Rows[row] = bits << 3
-		}
-		for c, font := range fonts {
-			glyph.ClearTransparent()
-			glyph.FillRectangleWithStyle(0, 0, 4, 6, style, c)
-			font[ch] = glyph.Sprite()
-		}
-	}
-	return fonts
+	return f
 }
 
 func (p surface) centered(y, size int, s string, c color) {
@@ -177,11 +158,7 @@ func (p surface) centered(y, size int, s string, c color) {
 
 // Text size is in physical pixels, allowing half steps on the logical grid.
 func (p surface) text(cx, y, size int, s string, c color) {
-	font := fonts[c]
-	x := cx*scale - (len(s)*6-1)*size/2
-	for i := range len(s) {
-		// Spaces have a nil sprite and still advance the cursor.
-		p.DrawSprite(x, y*scale, font[s[i]], size)
-		x += 6 * size
-	}
+	p.TextWithStyle(cx*scale, y*scale, s, graphics.TextStyle{
+		Face: gameFont, Scale: size, Align: graphics.TextCenter,
+	}, c)
 }

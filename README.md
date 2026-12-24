@@ -16,13 +16,15 @@ go run ./cmd/space-gophers
 
 Press **Enter** to launch. Move with **A/D** or the **arrow keys** and hold **Space** to fire. After eight hits, press **Shift** to wipe out incoming shots and fire twin beams through your cover. Press **H** for help.
 
+During a game, press **Esc** or close the window to bring up the quit prompt. Press **Y** to quit or **N** to go back. Run with `-confirm-quit=false` to quit immediately.
+
 For a hands-free tour, run `go run ./cmd/space-gophers -demo`. The pilot plays through the first wave in about 32 seconds and the window closes automatically.
 
 ![The pilot breaks through the formation, activates twin fire and dodges shots as a saucer crosses the sky](docs/images/gameplay.gif)
 
 ## What Turbo Graphics draws
 
-The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. At startup, the [sprite renderer](cmd/space-gophers/sprites.go) uses `graphics.MustNewSprite()` to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses `graphics.FillCustom` to draw each 5×7 glyph on a transparent canvas and saves each color as a sprite.
+The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. At startup, the [sprite renderer](cmd/space-gophers/sprites.go) uses `graphics.MustNewSprite()` to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses `graphics.NewBitmapFace` to share one set of 5×7 glyphs across all text colors and sizes.
 
 At startup, the game draws the [ringed planets and moons](cmd/space-gophers/sky.go), [saucer lights](cmd/space-gophers/sprites.go), [title lettering and pilot poses](cmd/space-gophers/title.go) on transparent canvases. `Canvas.Sprite()` saves each drawing for reuse over the moving sky.
 

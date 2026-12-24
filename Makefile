@@ -16,7 +16,7 @@ test:
 	$(GO) test ./...
 
 verify-pixels:
-	$(GO) test -count=1 -v -run '^Test(RenderHashes|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw)$$' $(GAME)
+	$(GO) test -count=1 -v -run '^Test(RenderHashes|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw|HUDNumbers|QuitPrompt)$$' $(GAME)
 
 bench:
 	$(GO) test -run '^$$' -bench . -benchmem $(GAME)

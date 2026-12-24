@@ -6,7 +6,7 @@ All code lives in [cmd/space-gophers](../cmd/space-gophers/). To work in Turbo G
 
 1. [main.go](../cmd/space-gophers/main.go) creates a 960×720 Turbo Graphics canvas. It paints the title before calling `AnimateFixed` at 60 Hz. Turbo Graphics buffers taps between ticks and reports held controls on each update. The game plays sounds per tick and draws once per batch, retaining an unchanged pause, help or game-over screen. `Input.Interrupted()` and `Gamepad.Disconnected()` pause an active battle.
 2. [game.go](../cmd/space-gophers/game.go) moves the ship and sweeps each shot pixel by pixel. [fleet.go](../cmd/space-gophers/fleet.go) finds the lowest exposed bug in each column and stores each shelter as eight 16-bit rows. The collision check and renderer read the same bits.
-3. [draw.go](../cmd/space-gophers/draw.go) composes the playfield and instruments. [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 playfield to the canvas. Star rays and HUD dividers use `LineWithStyle` at a width of two canvas pixels. A stroke with matching endpoints draws one 2×2 dot. Boxes use `FillRectangle` and pulse rings use `Circle`. The canvas retains the picture when the game is paused.
+3. [draw.go](../cmd/space-gophers/draw.go) composes the playfield and instruments. [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 playfield to the canvas. Star rays and HUD dividers use `LineWithStyle` at a width of two canvas pixels. A stroke with matching endpoints draws one 2×2 dot. Boxes use `FillRectangle`, pulse rings use `CircleWithStyle` and panel borders use `RectangleWithStyle`. The canvas retains the picture when the game is paused.
 4. [sky.go](../cmd/space-gophers/sky.go) draws a tilted planet ring in two passes, a scrolling starfield and two mountain ridges. [sprites.go](../cmd/space-gophers/sprites.go) animates the bugs. [title.go](../cmd/space-gophers/title.go) draws the helmet and shaded lettering.
 5. [sound.go](../cmd/space-gophers/sound.go) synthesizes mono PCM and plays effects on a separate goroutine. The simulation continues if the audio device is unavailable.
 
@@ -56,10 +56,11 @@ Both builds must match the tagged pixels before timing starts. In the printed re
 
 #### Compare changes to Space Gophers
 
-If the renderer or game code also changed, run each checkout with its own dependencies. First confirm that both use the same [pixel references](#pixel-references). Investigate any differences before claiming pixel equivalence or updating hashes.
+If the renderer or game code also changed, run each checkout with its own dependencies. The v0.21.0 migration kept every replay hash and the one-pixel pulse rings. The help, pause and game-over scenes gained a second pixel on the inside of each panel border. Only those three scene hashes should differ from the v0.17.0 tag.
 
 ```sh
-git diff --exit-code "$tag" -- cmd/space-gophers/testdata
+git diff --exit-code "$tag" -- cmd/space-gophers/testdata/replay_hashes.txt
+git diff "$tag" -- cmd/space-gophers/testdata/render_hashes.txt
 GOWORK=off make verify-pixels
 GOWORK=off make -C "$baseline" bench-wave > "$results/before.txt"
 GOWORK=off make bench-wave > "$results/after.txt"
@@ -80,6 +81,8 @@ echo "$results"
 ```
 
 ### Input mapping
+
+Interactive play uses `WindowOptions.HandleClose` by default. During a run, `Input.CloseRequested()` opens a confirmation over the frozen playfield using the pause panel's viewport. The animation handles Y and N before simulation or sound dispatch so cancellation restores the previous screen. The title and game-over screens exit immediately. Demo mode and `-confirm-quit=false` leave closing to the window backend.
 
 Run `make bench-input` to check the controls and measure [`readInput`](../cmd/space-gophers/main.go). The [input tests](../cmd/space-gophers/input_test.go) use `graphicstest` to feed the game mouse clicks, held buttons, drags across the canvas boundary and simultaneous keyboard input. They also check that a controller connected with a tilted stick requires centering and that movement starts only beyond ±0.35.
 
@@ -186,9 +189,9 @@ Both swarm renderers allocated zero bytes per iteration. All nine game frames an
 
 ### Drawing text and shelters
 
-At startup, [pen.go](../cmd/space-gophers/pen.go) shifts each five-bit row into the high bits of an eight-bit `FillCustom` pattern. It draws the pattern on a transparent 5×7 canvas, saves a sprite for each color and clears the canvas between snapshots. [TestFontMasks](../cmd/space-gophers/render_test.go) checks the ink and transparent gaps against the original masks. All sizes reuse those sprites. A space advances the cursor by the same six columns as a visible character. When adding a text color, include it in `makeFonts`.
+At startup, [pen.go](../cmd/space-gophers/pen.go) passes the original five-bit rows to `graphics.NewBitmapFace` with a one-column gap. `TextWithStyle` centers a line at the supplied position and applies the color and scale when drawing. [TestFontMasks](../cmd/space-gophers/render_test.go) checks the ink and transparent gaps against the original masks. The shaded title words still use their own sprites.
 
-The HUD and floating scores share a [number renderer](../cmd/space-gophers/draw.go) that uses `strconv.AppendInt` in a local buffer. The HUD pads the score and best score to six digits and the wave to two. Floating scores use no padding. Longer values keep all their digits.
+The [HUD](../cmd/space-gophers/draw.go) pads the score and best score to six digits and the wave to two. Floating scores stay centered without padding. `TextSizeWithStyle` measures each HUD value at 1×. Values that fit at 3× keep their original centers. Longer values align to the right of the available field and shrink to 2× or 1× when needed. [TestHUDNumbers](../cmd/space-gophers/render_test.go) checks digit placement through the largest positive `int`.
 
 [newPen](../cmd/space-gophers/pen.go) creates six reusable views with `Canvas.View`. Each view clips drawing to its own bounds and shares the screen's pixels. The score bar occupies the first 32 logical rows and the status bar occupies the last 32. The demo banner starts at (242, 2) within the status bar, leaving the pulse meter and divider intact. The title screen draws its credit in the same status area without clearing the sky behind it.
 
@@ -206,7 +209,7 @@ For a fixed v0.17.0 comparison even after the game moves on, use the [tagged ref
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must support `Canvas.View` (v0.17.0 or later). For older releases, build the corresponding game revision separately, such as `4eb7ea1` for v0.16.0, `6e1167c` for v0.11.2, `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must support `NewBitmapFace` (v0.21.0 or later). For v0.17.0 through v0.20.0, run the comparison from the tagged baseline. For older releases, build the corresponding game revision separately, such as `4eb7ea1` for v0.16.0, `6e1167c` for v0.11.2, `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-graphics)" ROUNDS=1
@@ -221,8 +224,8 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 
 | Component benchmark | One measured operation |
 | --- | --- |
-| `BenchmarkMakeBuiltinSprites` | Construct the 301 colored glyphs and 27 sprites made from rows and palettes |
-| `BenchmarkMakeFonts` | Construct just the 301 colored glyphs, including the reusable canvas and font tables |
+| `BenchmarkMakeBuiltinSprites` | Construct the bitmap face and 27 sprites made from rows and palettes |
+| `BenchmarkMakeFonts` | Build the 5×7 bitmap face from the original masks |
 | `BenchmarkShip` | One ship and its exhaust, alternating normal and charged palettes every 48 ticks |
 | `BenchmarkHearts` | Three life icons, two full and one empty |
 | `BenchmarkShots` | One normal laser, one charged laser and one enemy shot |
@@ -250,7 +253,7 @@ The [component benchmarks](../cmd/space-gophers/components_test.go) use the same
 
 ### Built-in sprite construction
 
-For [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247), `BenchmarkMakeBuiltinSprites` rebuilds 328 sprites. Each iteration captures 301 glyphs (43 characters in seven colors) with `Canvas.Sprite()` and uses `graphics.MustNewSprite()` for 12 shelter bricks, eight bug parts, three projectiles, two ships and two hearts. Timing includes font construction and palette preparation. It excludes the other procedural artwork and drawing to the game screen.
+The original [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247) benchmark built 328 sprites, including 301 glyphs (43 characters in seven colors). Since the v0.21.0 upgrade, `BenchmarkMakeBuiltinSprites` builds one bitmap face and uses `graphics.MustNewSprite()` for 12 shelter bricks, eight bug parts, three projectiles, two ships and two hearts. Timing includes font construction and palette preparation. It excludes the other procedural artwork and drawing to the game screen.
 
 ```sh
 go test -run '^$' -bench '^BenchmarkMakeBuiltinSprites$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
@@ -341,6 +344,7 @@ Both tests run on a standalone canvas, an offset view and a nested view. Every v
 - [TestFullReplay](../cmd/space-gophers/replay_test.go) checks [2,074 hashes](../cmd/space-gophers/testdata/replay_hashes.txt) from the original sprite comparison. Frames `game 0` through `game 1881` cover every first-wave tick, starting before the first pilot input. Frames `cases 0` through `cases 191` exercise all four life counts across 48 exhaust ticks, both ship palettes, clipped sprites and overlapping shots. The case index is `lives * 48 + tick`.
 - [TestRenderHashes](../cmd/space-gophers/render_test.go) checks [11 scenes](../cmd/space-gophers/testdata/render_hashes.txt), including menus, gameplay, a second wave and both bug poses at the canvas edges.
 - [TestScreenTransitions](../cmd/space-gophers/animation_test.go) reaches the title, help, first wave and muted pause screens with both keyboard and controller input. It compares the resulting pixels with the same scene hashes. Separate checks verify that idle pause and game-over frames retain their pixels and that the demo banner switches between MUTE and UNMUTE.
+- [TestQuitPrompt](../cmd/space-gophers/animation_test.go) injects a close request between ticks, checks that play stays frozen and compares the entire screen before and after cancellation.
 
 To capture the first failing replay frame, run the following from the project root. Running the same command with `TestRenderHashes` instead saves its 11 scenes and the first 12 seconds of gameplay at 20 frames per second.
 

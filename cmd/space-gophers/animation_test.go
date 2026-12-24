@@ -91,6 +91,71 @@ func TestAnimationRedraw(t *testing.T) {
 	}
 }
 
+func TestQuitPrompt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		mode phase
+		help bool
+	}{
+		{"battle", playing, false},
+		{"pause", paused, false},
+		{"manual", playing, true},
+		{"between-waves", cleared, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := animation{game: startGame(), sounds: make(audioQueue, 4)}
+			a.game.mode, a.game.help, a.game.delay = tc.mode, tc.help, 1
+			clock := testClock(t, &a, a.draw)
+			clock.Reset(frameTime(0))
+			before, after := newFrame(), newFrame()
+			a.game.draw(a.pen)
+			a.pen.ReadPixels(before.Pix)
+
+			// A close event between ticks freezes the entire catch-up batch.
+			closeEvent := graphicstest.Sample{CloseRequested: true}
+			clock.Frame(frameTime(5), closeEvent)
+			if !clock.Frame(frameTime(34), keys(graphics.KeyY, graphics.KeySpace)) || !a.confirmingQuit {
+				t.Fatal("a simultaneous Y must not confirm the request")
+			}
+			a.pen.ReadPixels(after.Pix)
+			if bytes.Equal(before.Pix, after.Pix) || a.redraw {
+				t.Fatal("quit prompt was not drawn")
+			}
+			a.pen.Pixel(0, 0, coral)
+			clock.Frame(frameTime(51), closeEvent)
+			clock.Frame(frameTime(68), keys(graphics.KeyEnter, graphics.KeyH, graphics.KeyM, graphics.KeySpace))
+			if !a.confirmingQuit || a.pen.GetPixel(0, 0) != coral {
+				t.Fatal("unexpected redraw or dismissal while confirming")
+			}
+			if !clock.Frame(frameTime(85), keys(graphics.KeyN)) || a.confirmingQuit {
+				t.Fatal("N should return to the original screen")
+			}
+			a.pen.ReadPixels(after.Pix)
+			if !bytes.Equal(before.Pix, after.Pix) || a.game.tick != 0 || a.game.delay != 1 || len(a.sounds) != 0 {
+				t.Fatal("cancel changed the screen, advanced the simulation or played sounds")
+			}
+			clock.Frame(frameTime(102), closeEvent)
+			if clock.Frame(frameTime(119), keys(graphics.KeyY)) {
+				t.Fatal("Y should stop the animation")
+			}
+		})
+	}
+}
+
+func TestImmediateQuit(t *testing.T) {
+	for _, a := range []animation{
+		{},
+		{game: game{mode: gameOver}},
+		{game: startGame(), autoplay: true},
+	} {
+		clock := testClock(t, &a, func() { t.Fatal("drew after closing") })
+		clock.Reset(frameTime(0))
+		if clock.Frame(frameTime(17), graphicstest.Sample{CloseRequested: true}) {
+			t.Fatalf("expected immediate exit in mode %d, demo=%v", a.game.mode, a.autoplay)
+		}
+	}
+}
+
 func TestDemoBanner(t *testing.T) {
 	a := animation{autoplay: true}
 	clock := testClock(t, &a, a.draw)

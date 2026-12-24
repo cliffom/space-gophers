@@ -3,15 +3,21 @@ package main
 import (
 	"math"
 	"strconv"
+
+	graphics "github.com/cliffom/turbo-graphics"
+)
+
+// Inward stroke widths in physical pixels.
+const (
+	pulseRingWidth   = 1
+	panelBorderWidth = 2
 )
 
 func (g *game) draw(p pen) {
 	if g.mode == title {
 		p.titleScreen(g)
 	} else {
-		p.sky(g.tick, g.wave)
-		p.battle(g)
-		p.hud(g)
+		g.drawPlayfield(p)
 	}
 	if g.help {
 		p.help.drawManual()
@@ -37,6 +43,18 @@ func (g *game) draw(p pen) {
 	}
 }
 
+func (g *game) drawPlayfield(p pen) {
+	p.sky(g.tick, g.wave)
+	p.battle(g)
+	p.hud(g)
+}
+
+func (p surface) drawQuitPrompt() {
+	p.panelFrame()
+	p.centered(22, 5, "ABANDON GAME?", coral)
+	p.centered(66, 3, "Y  QUIT     N  CANCEL", ice)
+}
+
 func (p pen) battle(g *game) {
 	for row := range rows {
 		for col := range cols {
@@ -52,8 +70,9 @@ func (p pen) battle(g *game) {
 	p.shelters(g.covers[:])
 	if g.power > pulseTime-32 {
 		r := (pulseTime - g.power) * scale * 16
-		p.Circle(g.pulseX*scale, shipY*scale, r, ice)
-		p.Circle(g.pulseX*scale, shipY*scale, r+4, aqua)
+		style := graphics.LineStyle{Width: pulseRingWidth}
+		p.CircleWithStyle(g.pulseX*scale, shipY*scale, r, style, ice)
+		p.CircleWithStyle(g.pulseX*scale, shipY*scale, r+4, style, aqua)
 	}
 	p.shots(g.shots)
 	if g.lives > 0 && (g.immune/5)%2 == 0 {
@@ -72,7 +91,9 @@ func (p pen) battle(g *game) {
 			}
 		}
 		if b.points != 0 && b.age > 3 {
-			p.number(b.x, b.y-b.age/2, 2, b.points, 0, ice)
+			var buf [20]byte
+			points := strconv.AppendInt(buf[:0], int64(b.points), 10)
+			p.text(b.x, b.y-b.age/2, 2, string(points), ice)
 		}
 	}
 }
@@ -148,12 +169,10 @@ func (p pen) hud(g *game) {
 	top.Clear(ink)
 	top.line(0, hudHeight-1, width-1, hudHeight-1, 0x433774)
 	top.text(29, 12, 2, "SCORE", aqua)
-	top.number(79, 10, 3, g.score, 6, ice)
 	top.text(142, 12, 2, "BEST", lilac)
-	top.number(188, 10, 3, g.best, 6, gold)
 	top.text(280, 12, 2, "WAVE", aqua)
-	top.number(312, 10, 3, g.wave, 2, ice)
 	top.text(387, 12, 2, "LIVES", lilac)
+	top.hudNumbers(g)
 	top.hearts(g.lives)
 
 	bar := p.status
@@ -179,19 +198,37 @@ func (p pen) hud(g *game) {
 	bar.text(368, 13, 2, "P  PAUSE    H  HELP    M  "+soundAction(g.muted), lilac)
 }
 
-// The HUD pads to two or six digits. Floating scores use zero for no padding.
-func (p surface) number(x, y, size, n, width int, c color) {
-	var buf [20]byte // Enough for any signed 64-bit integer.
+func (p surface) hudNumbers(g *game) {
+	// Leave a gap on either side of each field for the adjacent labels.
+	p.hudNumber(46, 79, 119, g.score, 6, ice)
+	p.hudNumber(156, 188, 230, g.best, 6, gold)
+	p.hudNumber(294, 312, 355, g.wave, 2, ice)
+}
+
+func (p surface) hudNumber(left, center, right, n, minDigits int, c color) {
+	var buf [20]byte
 	digits := strconv.AppendInt(buf[:0], int64(n), 10)
-	padding := "000000"[:max(0, width-len(digits))]
-	p.text(x, y, size, padding+string(digits), c)
+	text := "000000"[:max(0, minDigits-len(digits))] + string(digits)
+	style := graphics.TextStyle{Face: gameFont, Align: graphics.TextCenter, VAlign: graphics.TextMiddle}
+	unitWidth := graphics.TextSizeWithStyle(text, style).X
+	style.Scale = 3
+	w := unitWidth * style.Scale
+	// Keep the original 3× position until the digits would touch a label.
+	// Longer numbers share a right edge and shrink only when necessary.
+	x := center * scale
+	if x-w/2 < left*scale || x-w/2+w > right*scale {
+		x = right * scale
+		style.Align = graphics.TextRight
+		style.Scale = min(style.Scale, (right-left)*scale/unitWidth)
+	}
+	p.TextWithStyle(x, 15*scale, text, style, c)
 }
 
 func (p surface) panelFrame() {
 	size := p.Size()
 	w, h := size.X/scale, size.Y/scale
 	p.Clear(ink)
-	p.Rectangle(4*scale, 4*scale, (w-4)*scale, (h-4)*scale, 0x629bcd)
+	p.RectangleWithStyle(4*scale, 4*scale, (w-4)*scale, (h-4)*scale, graphics.LineStyle{Width: panelBorderWidth}, 0x629bcd)
 	for _, x := range []int{4, w - 4} {
 		p.box(x-1, 3, 3, 3, aqua)
 		p.box(x-1, h-5, 3, 3, aqua)

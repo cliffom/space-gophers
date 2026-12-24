@@ -8,9 +8,11 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -274,10 +276,10 @@ func TestShelterDamageSequence(t *testing.T) {
 func TestFontMasks(t *testing.T) {
 	const background color = 0x123456
 	glyph := newArtwork(5, 7)
-	for c, font := range fonts {
+	for _, c := range []color{ink, ice, aqua, gold, coral, lilac, flashGold, 0x345678} {
 		for ch, mask := range letters {
 			glyph.Clear(background)
-			glyph.DrawSprite(0, 0, font[ch], 1)
+			glyph.TextWithStyle(0, 0, string(ch), graphics.TextStyle{Face: gameFont}, c)
 			for y, row := range mask {
 				for x := range 5 {
 					want := background
@@ -285,7 +287,7 @@ func TestFontMasks(t *testing.T) {
 						want = c
 					}
 					if got := glyph.GetPixel(x, y); got != want {
-						t.Fatalf("glyph %q in %#06x at (%d,%d): got %#06x, want %#06x", rune(ch), c, x, y, got, want)
+						t.Fatalf("glyph %q in %#06x at (%d,%d): got %#06x, want %#06x", ch, c, x, y, got, want)
 					}
 				}
 			}
@@ -313,9 +315,46 @@ func TestTitleScreenAllocations(t *testing.T) {
 func TestHUDAllocations(t *testing.T) {
 	p := testScreen(t)
 	g := startGame()
-	g.score, g.best = 12345, 123456
-	if allocs := testing.AllocsPerRun(10, func() { p.hud(&g) }); allocs != 0 {
-		t.Fatalf("got %g allocations drawing the HUD, want zero", allocs)
+	for _, n := range []int{1, math.MaxInt} {
+		g.score, g.best, g.wave = n, n, n
+		if allocs := testing.AllocsPerRun(10, func() { p.hud(&g) }); allocs != 0 {
+			t.Fatalf("got %g allocations drawing the HUD with %d, want zero", allocs, n)
+		}
+	}
+}
+
+func TestHUDNumbers(t *testing.T) {
+	got, want := testScreen(t).scores, testScreen(t).scores
+	actual := make([]byte, got.Size().X*got.Size().Y*4)
+	expected := make([]byte, len(actual))
+	// Draw from explicit top-left positions to check the anchors, scale,
+	// padding and every digit, including the gaps beside neighboring labels.
+	type label struct {
+		text       string
+		x, y, size int
+	}
+	check := func(score, wave int, a, b, w label) {
+		t.Helper()
+		got.Clear(ink)
+		want.Clear(ink)
+		got.hudNumbers(&game{score: score, best: score, wave: wave})
+		for i, l := range []label{a, b, w} {
+			want.TextWithStyle(l.x, l.y, l.text, graphics.TextStyle{Face: gameFont, Scale: l.size}, []color{ice, gold, ice}[i])
+		}
+		got.ReadPixels(actual)
+		want.ReadPixels(expected)
+		if !bytes.Equal(actual, expected) {
+			t.Fatalf("incorrect HUD digits for score %d and wave %d", score, wave)
+		}
+	}
+	check(42, 7, label{"000042", 106, 20, 3}, label{"000042", 324, 20, 3}, label{"07", 608, 20, 3})
+	check(1234567, 1234, label{"1234567", 97, 20, 3}, label{"1234567", 315, 20, 3}, label{"1234", 590, 20, 3})
+	check(12345678, 12345, label{"12345678", 97, 20, 3}, label{"12345678", 319, 20, 3}, label{"12345", 623, 20, 3})
+	const ten = "1234567890"
+	check(1234567890, 1234567890, label{ten, 120, 23, 2}, label{ten, 342, 23, 2}, label{ten, 592, 23, 2})
+	if strconv.IntSize == 64 {
+		s := strconv.Itoa(math.MaxInt)
+		check(math.MaxInt, math.MaxInt, label{s, 125, 27, 1}, label{s, 347, 27, 1}, label{s, 597, 27, 1})
 	}
 }
 

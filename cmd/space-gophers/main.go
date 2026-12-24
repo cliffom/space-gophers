@@ -12,6 +12,7 @@ const updateRate = 60
 
 func main() {
 	autoplay := flag.Bool("demo", false, "play the first wave automatically and exit")
+	confirmQuit := flag.Bool("confirm-quit", true, "ask before quitting a game in progress")
 	flag.Parse()
 	screen, err := graphics.New(width*scale, height*scale)
 	if err != nil {
@@ -22,7 +23,8 @@ func main() {
 	defer close(a.sounds)
 
 	a.game.draw(a.pen)
-	if err := screen.AnimateFixed(updateRate, a.update, a.draw, graphics.WindowOptions{}); err != nil {
+	options := graphics.WindowOptions{HandleClose: *confirmQuit && !*autoplay}
+	if err := screen.AnimateFixed(updateRate, a.update, a.draw, options); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -32,10 +34,30 @@ type animation struct {
 	pen              pen
 	sounds           audioQueue
 	autoplay, redraw bool
+	confirmingQuit   bool
 }
 
 func (a *animation) update(in graphics.Input) bool {
 	g := &a.game
+	// Keep the simulation and its sounds frozen until the player answers.
+	// A key buffered alongside the initial request can't confirm it.
+	if a.confirmingQuit {
+		if in.KeyPressed(graphics.KeyN) {
+			a.confirmingQuit = false
+			a.redraw = true
+			return true
+		}
+		return !in.KeyPressed(graphics.KeyY)
+	}
+	if in.CloseRequested() {
+		if a.autoplay || g.mode == title || g.mode == gameOver {
+			return false
+		}
+		a.confirmingQuit = true
+		a.redraw = true
+		return true
+	}
+
 	var c controls
 	if a.autoplay {
 		c = demo(g)
@@ -60,6 +82,11 @@ func (a *animation) draw() {
 		return
 	}
 	a.redraw = false
+	if a.confirmingQuit {
+		a.game.drawPlayfield(a.pen)
+		a.pen.pause.drawQuitPrompt()
+		return
+	}
 	a.game.draw(a.pen)
 	if a.autoplay {
 		banner := a.pen.banner

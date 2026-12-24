@@ -7,11 +7,11 @@ import (
 	graphics "github.com/cliffom/turbo-graphics"
 )
 
-// Rebuild the 301 colored glyphs and 27 sprites made from rows and palettes.
+// Rebuild the bitmap face and 27 sprites made from rows and palettes.
 func BenchmarkMakeBuiltinSprites(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
-		makeFonts()
+		makeFont()
 		makeBugSprites()
 		makeShips()
 		makeHearts()
@@ -23,7 +23,7 @@ func BenchmarkMakeBuiltinSprites(b *testing.B) {
 func BenchmarkMakeFonts(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
-		makeFonts()
+		makeFont()
 	}
 }
 
@@ -131,11 +131,10 @@ func BenchmarkHUD(b *testing.B) {
 
 func BenchmarkHUDNumbers(b *testing.B) {
 	p := testScreen(b).scores
+	g := game{score: 12345, best: 123456, wave: 1}
 	b.ReportAllocs()
 	for b.Loop() {
-		p.number(79, 10, 3, 12345, 6, ice)
-		p.number(188, 10, 3, 123456, 6, gold)
-		p.number(312, 10, 3, 1, 2, ice)
+		p.hudNumbers(&g)
 	}
 }
 

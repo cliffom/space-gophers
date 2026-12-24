@@ -11,7 +11,9 @@ Stop the bugs before they reach your ship. Each time the formation reaches an ed
 | Pause or resume | P or Enter | Start |
 | Show or hide help | H | Back / Select |
 | Mute or unmute | M | Left face button |
-| Quit | Esc | Close the window |
+| Request quit | Esc | Close the window |
+
+During a game, **Esc** or a window close request freezes the action. Press **Y** to quit or **N** to return to the previous screen, including pause or help. The title screen, game-over screen and demo close immediately. To skip confirmation in every mode, run `go run ./cmd/space-gophers -confirm-quit=false`.
 
 You can also hold the left mouse button to steer toward the pointer and fire. Right-click to use your pulse. Opening help freezes the action. Switching away from the window, even briefly, or a gap longer than 250 ms between frames pauses a live battle. Release any held controls before resuming.
 
