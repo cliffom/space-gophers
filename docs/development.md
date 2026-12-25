@@ -28,8 +28,8 @@ All four tags pin [Turbo Graphics v0.22.0](https://github.com/cliffom/turbo-grap
 
 | Space Gophers tag | Commit | Use |
 | --- | --- | --- |
-| [`turbo-graphics-v0.22.0-retained-hud-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-retained-hud-baseline) | `2df48a9` | Current reference for upgrades. [Retains the HUD and precomputes scenery](#retained-hud-and-precomputed-scenery). |
-| [`turbo-graphics-v0.22.0-hud-overdraw-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline) | `1756cad` | Reference for [pixel diagnostics](#diagnosing-a-pixel-difference) and control for the [retained HUD benchmarks](#rendering-results). |
+| [`turbo-graphics-v0.22.0-retained-hud-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-retained-hud-baseline) | `2df48a9` | Current reference for upgrades and [pixel diagnostics](#diagnosing-a-pixel-difference). [Retains the HUD and precomputes scenery](#retained-hud-and-precomputed-scenery). |
+| [`turbo-graphics-v0.22.0-hud-overdraw-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline) | `1756cad` | Control for the [retained HUD benchmarks](#rendering-results). |
 | [`turbo-graphics-v0.22.0-embedded-artwork-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) | `27506a2` | Control for the [HUD overdraw benchmarks](#measuring-the-savings). Introduced all six [embedded PNGs](#embedded-artwork). |
 | [`turbo-graphics-v0.22.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) | `b5f3608` | Original Go artwork. Use as the [migration control](#embedded-png-benchmarks) and for comparisons with v0.21.x. |
 
@@ -880,7 +880,7 @@ To try an edit outside the game, change a PNG in the exported directory and run 
 
 ### Diagnosing a pixel difference
 
-The diagnostic script renders the expected frame using the code and PNGs from the [v0.22.0 HUD overdraw baseline](#turbo-graphics-reference-baseline). It renders the actual frame using your checkout, including local PNG edits. If the tag is missing locally, run `git fetch origin tag turbo-graphics-v0.22.0-hud-overdraw-baseline`.
+The diagnostic script renders the expected frame using the code and PNGs from the [v0.22.0 retained HUD baseline](#turbo-graphics-reference-baseline). It renders the actual frame using your checkout, including local PNG edits. If the tag is missing locally, run `git fetch origin tag turbo-graphics-v0.22.0-retained-hud-baseline`.
 
 From the repository root, pass the first failing scene or replay label. Replay numbers are zero-based within each sequence.
 

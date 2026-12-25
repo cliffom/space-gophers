@@ -3,7 +3,7 @@
 set -euo pipefail
 export GOWORK=off
 GO=${GO:-go}
-tag=turbo-graphics-v0.22.0-hud-overdraw-baseline
+tag=turbo-graphics-v0.22.0-retained-hud-baseline
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git archive "$tag" | tar -xf - -C "$tmp"

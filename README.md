@@ -36,7 +36,7 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 ## Turbo Graphics reference baseline
 
-Use [`turbo-graphics-v0.22.0-retained-hud-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-retained-hud-baseline) for future upgrades. It [retains unchanged HUD bars and precomputes stars and haze](docs/development.md#retained-hud-and-precomputed-scenery). It shares the same reference pixels as the [HUD overdraw baseline](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline) used by [pixel diagnostics](docs/development.md#diagnosing-a-pixel-difference).
+Use [`turbo-graphics-v0.22.0-retained-hud-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-retained-hud-baseline) for future upgrades and [pixel diagnostics](docs/development.md#diagnosing-a-pixel-difference). It [retains unchanged HUD bars and precomputes stars and haze](docs/development.md#retained-hud-and-precomputed-scenery). It shares the same reference pixels as the [HUD overdraw baseline](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline).
 
 Run `make verify-pixels` to check the current checkout. The [development guide](docs/development.md#turbo-graphics-reference-baseline) explains how to compare pixels, timings and allocations in a separate worktree. See the [HUD overdraw results](docs/development.md#avoiding-hud-overdraw), [embedded PNG benchmarks](docs/development.md#embedded-png-benchmarks), [image region results](docs/development.md#image-regions-in-v0220) and [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for previous measurements.
 
@@ -52,7 +52,7 @@ Run `make verify-pixels` to check the current checkout. The [development guide](
 | `make verify-sprites` | Round-trip the artwork through PNG and Turbo Graphics v0.22.0 |
 | `make export-sprites` | Export transparent PNGs and an offline gallery in a new directory |
 | `make preview-sprites SPRITES=directory` | Check edited PNGs and mark changed artwork in the gallery |
-| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with the v0.22.0 HUD overdraw baseline |
+| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with the v0.22.0 retained HUD baseline |
 | `make bench` | Measure frame time and allocations offscreen |
 | `make bench-input` | Check controls and benchmark [neutral and active input mapping](docs/development.md#input-mapping) |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |
