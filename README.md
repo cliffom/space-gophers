@@ -52,7 +52,7 @@ Run `make verify-pixels` to check the current checkout. The [development guide](
 | `make verify-sprites` | Round-trip the artwork through PNG and Turbo Graphics v0.22.0 |
 | `make export-sprites` | Export transparent PNGs and an offline gallery in a new directory |
 | `make preview-sprites SPRITES=directory` | Check edited PNGs and mark changed artwork in the gallery |
-| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with the original v0.22.0 renderer |
+| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with the v0.22.0 embedded artwork baseline |
 | `make bench` | Measure frame time and allocations offscreen |
 | `make bench-input` | Check controls and benchmark [neutral and active input mapping](docs/development.md#input-mapping) |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |

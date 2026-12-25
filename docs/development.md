@@ -28,8 +28,8 @@ Both tags pin [Turbo Graphics v0.22.0](https://github.com/cliffom/turbo-graphics
 
 | Space Gophers tag | Commit | Use |
 | --- | --- | --- |
-| [`turbo-graphics-v0.22.0-embedded-artwork-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) | `27506a2` | Current reference for upgrades. Includes all six [embedded PNGs](#embedded-artwork). |
-| [`turbo-graphics-v0.22.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) | `b5f3608` | Original Go artwork. Use for [pixel diagnostics](#diagnosing-a-pixel-difference), the [migration control](#embedded-png-benchmarks) and comparisons with v0.21.x. |
+| [`turbo-graphics-v0.22.0-embedded-artwork-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) | `27506a2` | Current reference for upgrades and [pixel diagnostics](#diagnosing-a-pixel-difference). Includes all six [embedded PNGs](#embedded-artwork). |
+| [`turbo-graphics-v0.22.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) | `b5f3608` | Original Go artwork. Use as the [migration control](#embedded-png-benchmarks) and for comparisons with v0.21.x. |
 
 From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.22.0-embedded-artwork-baseline`. Run the following examples in the same shell.
 
@@ -754,7 +754,7 @@ To try an edit outside the game, change a PNG in the exported directory and run 
 
 ### Diagnosing a pixel difference
 
-The diagnostic script renders the expected frame from the [original Go artwork baseline](#turbo-graphics-reference-baseline) and the actual frame from your checkout. This keeps the expected frame independent of the embedded PNGs. If the tag is missing locally, run `git fetch origin tag turbo-graphics-v0.22.0-baseline`.
+The diagnostic script renders the expected frame using the code and PNGs from the [v0.22.0 embedded artwork baseline](#turbo-graphics-reference-baseline). It renders the actual frame using your checkout, including local PNG edits. If the tag is missing locally, run `git fetch origin tag turbo-graphics-v0.22.0-embedded-artwork-baseline`.
 
 From the repository root, pass the first failing scene or replay label. Replay numbers are zero-based within each sequence.
 
