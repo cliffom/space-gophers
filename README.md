@@ -36,7 +36,7 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 ## Turbo Graphics reference baseline
 
-Use [`turbo-graphics-v0.22.0-embedded-artwork-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) for future upgrades. It includes all six PNGs and matches the reference pixels from [`turbo-graphics-v0.22.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline), which generates the artwork in Go.
+Use [`turbo-graphics-v0.22.0-hud-overdraw-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline) for future upgrades. It [skips gradient and mountain drawing hidden by the HUD](docs/development.md#avoiding-hud-overdraw) and preserves the reference pixels from both the [embedded artwork](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) and [original Go artwork](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) baselines.
 
 Run `make verify-pixels` to check the current checkout. The [development guide](docs/development.md#turbo-graphics-reference-baseline) explains how to compare pixels, timings and allocations in a separate worktree. See the [embedded PNG benchmarks](docs/development.md#embedded-png-benchmarks), [image region results](docs/development.md#image-regions-in-v0220) and [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for previous measurements.
 
@@ -48,7 +48,7 @@ Run `make verify-pixels` to check the current checkout. The [development guide](
 | `make run` | Play from source |
 | `make demo` | Watch the first wave with sound |
 | `make test` | Run gameplay, rendering and fixed-rate timing tests |
-| `make verify-pixels` | Recheck the 2,074-frame replay, 11 reference scenes, pilot poses, PNGs, screen transitions, HUD numbers, quit prompt and demo banner without the test cache |
+| `make verify-pixels` | Recheck the 2,074-frame replay, 11 reference scenes, playfield background, pilot poses, PNGs, screen transitions, HUD numbers, quit prompt and demo banner without the test cache |
 | `make verify-sprites` | Round-trip the artwork through PNG and Turbo Graphics v0.22.0 |
 | `make export-sprites` | Export transparent PNGs and an offline gallery in a new directory |
 | `make preview-sprites SPRITES=directory` | Check edited PNGs and mark changed artwork in the gallery |

@@ -24,24 +24,25 @@ The gameplay benchmark measures one simulation tick and a full redraw, cycling t
 
 ### Turbo Graphics reference baseline
 
-Both tags pin [Turbo Graphics v0.22.0](https://github.com/cliffom/turbo-graphics/releases/tag/v0.22.0) and share the same [scene and replay hashes](#pixel-references). Measure both builds on the same machine with the same Go toolchain.
+All three tags pin [Turbo Graphics v0.22.0](https://github.com/cliffom/turbo-graphics/releases/tag/v0.22.0) and share the same [scene and replay hashes](#pixel-references). Measure the builds on the same machine with the same Go toolchain.
 
 | Space Gophers tag | Commit | Use |
 | --- | --- | --- |
-| [`turbo-graphics-v0.22.0-embedded-artwork-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) | `27506a2` | Current reference for upgrades and [pixel diagnostics](#diagnosing-a-pixel-difference). Includes all six [embedded PNGs](#embedded-artwork). |
+| [`turbo-graphics-v0.22.0-hud-overdraw-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline) | `1756cad` | Current reference for upgrades. Includes the six embedded PNGs and [avoids HUD overdraw](#avoiding-hud-overdraw). |
+| [`turbo-graphics-v0.22.0-embedded-artwork-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) | `27506a2` | Reference for [pixel diagnostics](#diagnosing-a-pixel-difference) and the control for the [HUD benchmarks](#measuring-the-savings). Introduced all six [embedded PNGs](#embedded-artwork). |
 | [`turbo-graphics-v0.22.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) | `b5f3608` | Original Go artwork. Use as the [migration control](#embedded-png-benchmarks) and for comparisons with v0.21.x. |
 
-From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.22.0-embedded-artwork-baseline`. Run the following examples in the same shell.
+From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.22.0-hud-overdraw-baseline`. Run the following examples in the same shell.
 
 ```sh
-tag=turbo-graphics-v0.22.0-embedded-artwork-baseline
+tag=turbo-graphics-v0.22.0-hud-overdraw-baseline
 results=$(mktemp -d)
 baseline="$results/baseline"
 git worktree add --detach "$baseline" "$tag"
 GOWORK=off make -C "$baseline" verify-pixels
 ```
 
-The embedded artwork baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks verify that surrounding pixels stay untouched. The suite also checks all four pilot poses and 61 [PNG round trips](#artwork-gallery), including the new bug and ship sheets.
+The HUD overdraw baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks verify that surrounding pixels stay untouched. A separate test checks that the gradient and mountains leave both HUD bars untouched before the bars are drawn. The suite also checks all four pilot poses and 61 [PNG round trips](#artwork-gallery), including the bug and ship sheets.
 
 #### Compare a Turbo Graphics upgrade
 
@@ -61,7 +62,7 @@ Both builds must match the tagged pixels before timing starts. In the printed re
 
 #### Compare changes to Space Gophers
 
-If the renderer or game code also changed, run each checkout with its own dependencies. Check both [pixel reference files](#pixel-references) against the embedded artwork tag. Review any intentional visual changes before comparing timings.
+If the renderer or game code also changed, run each checkout with its own dependencies. Check both [pixel reference files](#pixel-references) against the HUD overdraw tag. Review any intentional visual changes before comparing timings.
 
 ```sh
 git diff --exit-code "$tag" -- cmd/space-gophers/testdata
@@ -93,11 +94,11 @@ The [playfield renderer](../cmd/space-gophers/draw.go) always paints opaque scor
 
 #### Measuring the savings
 
-The [complete comparison](benchmarks-hud-overdraw.csv) includes the [embedded artwork tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) (`27506a2`), P1 alone and P1 + P2. All three use Turbo Graphics v0.22.0, the same artwork and the same pixel references.
+The [complete comparison](benchmarks-hud-overdraw.csv) includes the [embedded artwork control](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) (`27506a2`), P1 alone and the [HUD overdraw baseline](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline) (`1756cad`, P1 + P2). All three use Turbo Graphics v0.22.0, the same artwork and the same pixel references.
 
 **Gameplay took 12.34 µs less per tick** in the six-round suite. P1 saved 10.06 µs and the smaller mountain draw saved a further 2.27 µs. The table shows medians. Negative changes mean less time. The background measurements overlap with gameplay and should not be added together.
 
-| Work | Tag | P1 | P1 + P2 | Final vs tag | Final vs P1 |
+| Work | Control | P1 | P1 + P2 | Final vs control | Final vs P1 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `Gameplay` | 84.75 µs | 74.68 µs | 72.41 µs | -14.56% | -3.04% |
 | `GameplayFixedWave` | 84.25 µs | 74.49 µs | 73.45 µs | -12.82% | -1.40% |
@@ -107,24 +108,24 @@ The [complete comparison](benchmarks-hud-overdraw.csv) includes the [embedded ar
 | `Playfield/Mountains` | 15.73 µs | 13.53 µs | 12.03 µs | -23.49% | -11.05% |
 | `Playfield/Sky` | 69.48 µs | 59.51 µs | 57.56 µs | -17.15% | -3.27% |
 
-All seven final comparisons against the tag had p = 0.002. The extra change from P1 to P2 was inconclusive for the fixed-wave tick and gradient (both p = 0.394). The 30, 60 and 120 Hz clock replays with drawing took 13.09–13.24% less time. The update-only runs showed no significant change. These headless measurements exclude window presentation.
+All seven final comparisons against the control had p = 0.002. The extra change from P1 to P2 was inconclusive for the fixed-wave tick and gradient (both p = 0.394). The 30, 60 and 120 Hz clock replays with drawing took 13.09–13.24% less time. The update-only runs showed no significant change. These headless measurements exclude window presentation.
 
-**Ten-round repeat.** Gameplay took 13.47% less time, the fixed-wave tick 13.62% less and the warmed wave 13.57% less than the tag (all p < 0.001). P2 alone saved 10.16% on the visible mountains (p < 0.001) and 2.31% on gameplay (p = 0.011) compared with P1. Together the changes cut gameplay mountain time by 22.85% and total background time by 16.60%. We found no significant timing change in the title, HUD, full-screen gradient, planet, shots or full-wave projectile sequence.
+**Ten-round repeat.** Gameplay took 13.47% less time, the fixed-wave tick 13.62% less and the warmed wave 13.57% less than the control (all p < 0.001). P2 alone saved 10.16% on the visible mountains (p < 0.001) and 2.31% on gameplay (p = 0.011) compared with P1. Together the changes cut gameplay mountain time by 22.85% and total background time by 16.60%. We found no significant timing change in the title, HUD, full-screen gradient, planet, shots or full-wave projectile sequence.
 
 **Follow-up.** Two small slowdowns warranted another ten rounds. The full-screen mountain cycle measured +0.53% in the focused repeat (p = 0.043), then less than 0.01% difference in the follow-up (p = 0.631). The saucer measured +0.81% in the full suite (p = 0.041), then +0.66% in the follow-up (p = 0.190). Neither slowdown was statistically significant in the follow-up.
 
 **Allocation cost.** Creating a pen went from 168,045 bytes in 34 allocations to 168,149 bytes in 36 allocations. The extra 104 bytes and two allocations occur once per pen. A fresh first wave still allocated 1,280 bytes in eight allocations. The warmed wave and all three playfield benchmarks stayed at 0 B/op and 0 allocs/op.
 
-**Pixel identity.** All three builds matched the [11 scenes and 2,074 replay frames](#pixel-references) on standalone, offset and nested canvases. A separate check compared 2,586 RGBA hashes per build. For each of the three palettes we held the battle state fixed, varied the tick through one 855-tick scroll cycle, then drew pause, help, wave clear, game over, quit confirmation, demo and the return to the title. Every hash matched the tag. The diagnostic PNGs for `title`, `game-742` and `cases-191` were byte-identical. No reference files changed.
+**Pixel identity.** All three builds matched the [11 scenes and 2,074 replay frames](#pixel-references) on standalone, offset and nested canvases. A separate check compared 2,586 RGBA hashes per build. For each of the three palettes we held the battle state fixed, varied the tick through one 855-tick scroll cycle, then drew pause, help, wave clear, game over, quit confirmation, demo and the return to the title. Every hash matched the control. The diagnostic PNGs for `title`, `game-742` and `cases-191` were byte-identical. No reference files changed.
 
 <details>
 <summary>How to repeat the HUD comparison</summary>
 
-Use three independent directories. For the tag, append `BenchmarkPlayfield` and `BenchmarkNewPen` from [components_test.go](../cmd/space-gophers/components_test.go), dropping the extra `, playfieldSky` arguments so those calls use the original renderer. For P1, start with the final code, restore the tag’s `pen.go` and `mountainCache` definition, and remove `newMountainCache` and its `image` import. Draw the full ridge canvas in both modes and fill the base only in `fullSky`. Omit the final-only `TestPlayfieldBackground` in this intermediate copy because P1 still draws eight ridge rows behind the status bar.
+Use three independent directories. For the embedded artwork control, append `BenchmarkPlayfield` and `BenchmarkNewPen` from the [HUD overdraw benchmarks](https://github.com/cliffom/space-gophers/blob/turbo-graphics-v0.22.0-hud-overdraw-baseline/cmd/space-gophers/components_test.go), dropping the extra `, playfieldSky` arguments so those calls use the original renderer. For P1, start with the HUD overdraw baseline, restore the control’s `pen.go` and `mountainCache` definition, and remove `newMountainCache` and its `image` import. Draw the full ridge canvas in both modes and fill the base only in `fullSky`. Omit the final-only `TestPlayfieldBackground` in this intermediate copy because P1 still draws eight ridge rows behind the status bar.
 
 We used an Apple M4 Max on AC power, macOS 27.2.1 arm64, Go 1.27.5 and `benchstat` at `331cfee220ce`. With the modules cached, set `GOWORK=off GOPROXY=off GOMAXPROCS=1 CGO_ENABLED=0 GOFLAGS=''`. Compile each copy once with `go test -mod=readonly -c -o "$binary" ./cmd/space-gophers` using an absolute path. Run the tests in each copy’s `cmd/space-gophers` directory and discard a 100 ms warm-up of all benchmarks.
 
-Run the first two commands in that directory for each binary in six rounds. With A = tag, B = P1 and C = P1 + P2, use ABC, CBA, BCA, ACB, CAB, BAC. For the ten-round repeat, cycle through those orders using the last two commands. Save each fixed-length run separately as `GameplayFixedWave`. It reports the average per tick across exactly one first wave.
+Run the first two commands in that directory for each binary in six rounds. With A = control, B = P1 and C = P1 + P2, use ABC, CBA, BCA, ACB, CAB, BAC. For the ten-round repeat, cycle through those orders using the last two commands. Save each fixed-length run separately as `GameplayFixedWave`. It reports the average per tick across exactly one first wave.
 
 ```sh
 "$binary" -test.run '^$' -test.bench . -test.benchmem -test.benchtime=250ms
@@ -648,7 +649,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 ### Checking a Turbo Graphics upgrade
 
-For a fixed comparison, use the [embedded artwork baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
+For a fixed comparison, use the [HUD overdraw baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
