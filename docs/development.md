@@ -105,11 +105,19 @@ The [upstream optimizations](https://github.com/cliffom/turbo-graphics/blob/v0.2
 
 **Pixels.** All three builds matched the same 2,074 replay hashes on standalone, offset and nested canvases. The 11 reference scenes also passed on each canvas. A separate byte comparison of the 11 scenes and four quit-prompt states found identical RGBA output on v0.21.0 and v0.21.2. Compared with v0.17.0, only the approved inner border pixels changed in help (2,408 pixels), pause (1,652) and game over (1,732). No reference files changed in this upgrade.
 
+#### Accepted sky and mountain regressions
+
+**We accept both regressions in v0.21.2 and will keep the current renderer.** Compared with v0.21.0, the ten-round repeat measured an extra 0.51 µs per sky gradient (+1.18%, p = 0.003) and 0.65 µs per mountain refresh (+1.20%, p < 0.001). The initial sky result was inconclusive. Mountain refresh took 0.64% longer in the initial run.
+
+Even if both operations ran once every frame, their combined increase would use about 0.007% of a 60 Hz frame budget. In play, the game reuses the mountain cache between refreshes. The full suite measured a 4.12% reduction in time for the 855-tick mountain cycle. The repeat measured a 2.08% reduction in gameplay time per tick.
+
+Both benchmarks remain regression controls for future upgrades. Revisit the decision if a significant slowdown reaches either [Turbo Graphics investigation threshold](https://github.com/cliffom/turbo-graphics/blob/v0.21.2/docs/CONTRIBUTING.md#performance-regression-review) (5% or an extra 0.20 ms per representative frame), or if profiling shows a meaningful cost in another game or scene.
+
 #### Interpreting the full suite
 
 The six-round run measured 30.01% less time for text, 38.78% less for HUD numbers and 13.22% less for the HUD versus v0.21.0 (each p = 0.002). The initial fixed-wave and warmed-wave differences were inconclusive (p = 0.093 and 0.065). Both improved in the repeat (p < 0.001). We kept all samples, including a 236.37 µs fixed-wave tick average on v0.17.0 that widened its interval.
 
-Mountain refresh took 0.64% longer in the full run and 1.20% longer on repeat. The full mountain cycle took 4.12% less time in the full run. The sky gradient difference was inconclusive initially, then rose 1.18% (p = 0.003). These two repeat costs, 0.65 µs per refresh and 0.51 µs per gradient, fall below both [Turbo Graphics investigation thresholds](https://github.com/cliffom/turbo-graphics/blob/v0.21.2/docs/CONTRIBUTING.md#performance-regression-review) of 5% and 0.20 ms per frame. Several clock operations still cost more than on v0.17.0. We found no significant change in those update-only timings from v0.21.0 to v0.21.2.
+Several clock operations still cost more than on v0.17.0. We found no significant change in those update-only timings from v0.21.0 to v0.21.2.
 
 The [full results](benchmarks-v0.21.2.csv) cover 46 benchmarks plus `GameplayFixedWave`, a separate `Gameplay` run over exactly 1,882 ticks. It measures time per tick. `FullWave/Reused` measures the entire wave with warmed slices. These workloads overlap, so their savings do not add up.
 
