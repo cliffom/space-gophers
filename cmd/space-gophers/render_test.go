@@ -175,7 +175,14 @@ func checkRenderHashes(t *testing.T, p pen, readFrame func() *image.RGBA) {
 		t.Fatal(err)
 	}
 	if hashes.String() != string(want) {
-		t.Errorf("unexpected Turbo Graphics output, compare with %s\n%s", path, hashes.String())
+		expected := strings.Split(string(want), "\n")
+		for i, line := range strings.Split(hashes.String(), "\n") {
+			if i < len(expected) && line != expected[i] && line != "" {
+				scene, _, _ := strings.Cut(line, " ")
+				t.Fatalf("scene differs from %s\n got %s\nwant %s\nRun make diagnose-pixels FRAME=%s", path, line, expected[i], scene)
+			}
+		}
+		t.Errorf("unexpected scene list, compare with %s\n%s", path, hashes.String())
 	}
 }
 
@@ -452,5 +459,39 @@ func BenchmarkMakeBugSprites(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		makeBugSprites()
+	}
+}
+
+// The ordinary title reference shows only the initial pose. Check the blink
+// boundaries and both antenna states against independently painted snapshots.
+func TestPilotFrames(t *testing.T) {
+	got, want := testScreen(t), testScreen(t)
+	actual, expected := newFrame(), newFrame()
+	for _, tc := range []struct {
+		tick int
+		pose pilotPose
+	}{
+		{0, pilotPose{lit: true}},
+		{30, pilotPose{}},
+		{227, pilotPose{}},
+		{228, pilotPose{blink: true}},
+		{234, pilotPose{blink: true}},
+		{235, pilotPose{}},
+		{1643, pilotPose{blink: true, lit: true}},
+	} {
+		art := newArtwork(125, 111)
+		art.drawPilot(62, 55, tc.pose)
+		snapshot := art.Sprite()
+		for _, x := range []int{1, width / 2, width - 1} {
+			got.Clear(coral)
+			want.Clear(coral)
+			got.pilot(x, 68, tc.tick)
+			want.centeredSprite(x, 68, snapshot)
+			got.ReadPixels(actual.Pix)
+			want.ReadPixels(expected.Pix)
+			if !bytes.Equal(actual.Pix, expected.Pix) {
+				t.Fatalf("pilot tick %d at x=%d differs from the isolated pose", tc.tick, x)
+			}
+		}
 	}
 }

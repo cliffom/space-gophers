@@ -1,7 +1,7 @@
 GO ?= go
 GAME := ./cmd/space-gophers
 
-.PHONY: build run demo test verify-pixels bench bench-input bench-clock bench-wave bench-projectiles bench-components compare-graphics clean
+.PHONY: build run demo test verify-pixels export-sprites preview-sprites verify-sprites diagnose-pixels bench bench-input bench-clock bench-wave bench-projectiles bench-components compare-graphics clean
 
 build:
 	$(GO) build -o bin/ $(GAME)
@@ -15,7 +15,23 @@ demo:
 test:
 	$(GO) test ./...
 
-verify-pixels:
+verify-sprites:
+	$(GO) test -tags=artwork -count=1 -run '^TestSprite(RoundTrip|ImportErrors)$$' $(GAME)
+
+export-sprites:
+	@set -e; mkdir -p benchmark-results; \
+	out=$$(mktemp -d "$$PWD/benchmark-results/sprites-XXXXXXXX"); \
+	$(GO) test -tags=artwork -count=1 -v -run '^TestSpriteRoundTrip$$' $(GAME) -args "-export-sprites=$$out"
+
+preview-sprites:
+	@test -n "$$SPRITES" || { echo 'Usage: make preview-sprites SPRITES=directory'; exit 2; }
+	@dir=$$(cd "$$SPRITES" && pwd) && \
+	$(GO) test -tags=artwork -count=1 -v -run '^TestSpriteRoundTrip$$' $(GAME) -args "-preview-sprites=$$dir"
+
+diagnose-pixels:
+	@GO="$(GO)" bash scripts/diagnose-pixels.sh
+
+verify-pixels: verify-sprites
 	$(GO) test -count=1 -v -run '^Test(RenderHashes|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw|HUDNumbers|QuitPrompt)$$' $(GAME)
 
 bench:
@@ -34,7 +50,7 @@ bench-projectiles:
 	$(GO) test -run '^TestProjectileSequence$$' -bench '^Benchmark(Shots|Projectiles)$$' -benchmem -benchtime=450ms $(GAME)
 
 bench-components:
-	$(GO) test -run '^$$' -bench '^Benchmark(MakeBuiltinSprites|MakeFonts|Ship|Hearts|Shots|Projectiles|Text|HUD|HUDNumbers|Shelters|SkyGradient|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
+	$(GO) test -run '^$$' -bench '^Benchmark(MakeBuiltinSprites|MakeBugSprites|PreparePilot|PrepareSaucer|MakeFonts|Ship|Hearts|Shots|Projectiles|Text|HUD|HUDNumbers|Shelters|SkyGradient|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
 
 compare-graphics:
 	@GO="$(GO)" bash scripts/compare-graphics.sh

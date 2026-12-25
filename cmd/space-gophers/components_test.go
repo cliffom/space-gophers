@@ -7,7 +7,7 @@ import (
 	graphics "github.com/cliffom/turbo-graphics"
 )
 
-// Rebuild the bitmap face and 27 sprites made from rows and palettes.
+// Rebuild the bitmap face and 23 sprites made from rows and palettes.
 func BenchmarkMakeBuiltinSprites(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
@@ -292,5 +292,17 @@ func BenchmarkSaucer(b *testing.B) {
 	for b.Loop() {
 		p.saucer(width/2, bonusY, tick)
 		tick++
+	}
+}
+
+func BenchmarkPreparePilot(b *testing.B) {
+	for b.Loop() {
+		makePilotFrames()
+	}
+}
+
+func BenchmarkPrepareSaucer(b *testing.B) {
+	for b.Loop() {
+		makeSaucers()
 	}
 }

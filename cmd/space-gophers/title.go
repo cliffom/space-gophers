@@ -133,24 +133,29 @@ func soundAction(muted bool) string {
 
 type pilotPose struct{ blink, lit bool }
 
-var pilotSprites = makePilotSprites()
+var pilotFrames = makePilotFrames()
 
-func makePilotSprites() map[pilotPose]*graphics.Sprite {
-	sprites := make(map[pilotPose]*graphics.Sprite)
-	// Each snapshot keeps its own pixels and the same center as the helmet.
+func makePilotFrames() [4]*graphics.Canvas {
+	var frames [4]*graphics.Canvas
 	const x, y = 62, 55
-	art := newArtwork(2*x+1, 2*y+1)
-	for _, pose := range []pilotPose{{}, {lit: true}, {blink: true}, {blink: true, lit: true}} {
-		art.drawPilot(x, y, pose)
-		sprites[pose] = art.Sprite()
-		art.ClearTransparent()
+	makeStrip(frames[:], 2*x+1, 2*y+1)
+	for i, frame := range frames {
+		artwork{frame}.drawPilot(x, y, pilotPose{blink: i&2 != 0, lit: i&1 != 0})
 	}
-	return sprites
+	return frames
 }
 
 func (p pen) pilot(x, y, t int) {
-	pose := pilotPose{blink: t%235 >= 228, lit: t%60 < 30}
-	p.centeredSprite(x, y, pilotSprites[pose])
+	i := 0
+	if t%235 >= 228 {
+		i += 2
+	}
+	if t%60 < 30 {
+		i++
+	}
+	frame := pilotFrames[i]
+	size := frame.Size()
+	p.DrawCanvas((x-size.X/2)*scale, (y-size.Y/2)*scale, frame, scale)
 }
 
 // Draw the pilot in horizontal spans to retain stepped edges on the visor.

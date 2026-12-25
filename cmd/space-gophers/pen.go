@@ -68,6 +68,19 @@ func newArtwork(w, h int) artwork {
 	return artwork{c}
 }
 
+// makeStrip gives each frame a full-width row of a single transparent sheet.
+// Paint these views once at startup and reuse them without copying the pixels.
+func makeStrip(frames []*graphics.Canvas, w, h int) {
+	sheet := newArtwork(w, h*len(frames))
+	for i := range frames {
+		frame, err := sheet.View(image.Rect(0, i*h, w, (i+1)*h))
+		if err != nil {
+			panic(err)
+		}
+		frames[i] = frame
+	}
+}
+
 func (a artwork) box(x, y, w, h int, c color) {
 	a.FillRectangle(x, y, x+w-1, y+h-1, c)
 }
@@ -76,7 +89,7 @@ func (p pen) centeredSprite(x, y int, s *graphics.Sprite) {
 	p.DrawSprite((x-s.Width()/2)*scale, (y-s.Height()/2)*scale, s, scale)
 }
 
-// The moon and saucer use curves drawn at screen resolution.
+// The moon uses curves drawn at screen resolution.
 func (p pen) nativeSprite(x, y int, s *graphics.Sprite) {
 	p.DrawSprite(x*scale-s.Width()/2, y*scale-s.Height()/2, s, 1)
 }

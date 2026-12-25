@@ -52,7 +52,7 @@ func checkReplay(t *testing.T, p pen, readFrame func() *image.RGBA) {
 			if *capture != "" {
 				save(t, fmt.Sprintf("%s-%d", label, index), im)
 			}
-			t.Fatalf("replay frame %d of %d differs from %s\n got %s\nwant %s", frame+1, replayFrames, path, line, want[frame])
+			t.Fatalf("replay frame %d of %d differs from %s\n got %s\nwant %s\nRun make diagnose-pixels FRAME=%s-%d", frame+1, replayFrames, path, line, want[frame], label, index)
 		}
 		frame++
 	}

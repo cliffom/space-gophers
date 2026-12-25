@@ -1,6 +1,10 @@
 package main
 
-import graphics "github.com/cliffom/turbo-graphics"
+import (
+	"image"
+
+	graphics "github.com/cliffom/turbo-graphics"
+)
 
 // The four swarms share an eye and rim palette, with a different shell,
 // silhouette and animated appendages for each row.
@@ -56,20 +60,14 @@ var shells = [5][3]color{
 	{ice, 0x76e9ff, 0x4274e0},
 }
 
-type bugSprite struct{ body, feet *graphics.Sprite }
-
 var bugSprites = makeBugSprites()
 
-func makeBugSprites() [rows]bugSprite {
-	var sprites [rows]bugSprite
+func makeBugSprites() [rows]*graphics.Sprite {
+	var sprites [rows]*graphics.Sprite
 	for kind, art := range bugs {
 		c := shells[kind]
 		palette := map[rune]color{'+': c[0], '*': c[1], '-': c[2], 'o': ice, '#': ink}
-		last := len(art) - 1
-		sprites[kind] = bugSprite{
-			body: graphics.MustNewSprite(art[:last], palette),
-			feet: graphics.MustNewSprite(art[last:], palette),
-		}
+		sprites[kind] = graphics.MustNewSprite(art[:], palette)
 	}
 	return sprites
 }
@@ -79,8 +77,11 @@ func (p pen) bug(x, y, kind, step int) {
 	pose := (step + kind) % 2
 	// Each cell spans two logical pixels. The feet shift half a cell either way.
 	s := bugSprites[kind]
-	p.DrawSprite((x-13)*scale, (y-9)*scale, s.body, 2*scale)
-	p.DrawSprite((x-14+pose*2)*scale, (y+7)*scale, s.feet, 2*scale)
+	last := s.Height() - 1
+	body := image.Rect(0, 0, s.Width(), last)
+	feet := image.Rect(0, last, s.Width(), s.Height())
+	p.DrawSpriteRegion((x-13)*scale, (y-9)*scale, s, body, 2*scale, graphics.FlipNone)
+	p.DrawSpriteRegion((x-14+pose*2)*scale, (y+7)*scale, s, feet, 2*scale, graphics.FlipNone)
 	for _, s := range []int{-1, 1} {
 		u := x + 12*s - 1
 		switch kind {
@@ -102,15 +103,14 @@ func (p pen) bug(x, y, kind, step int) {
 
 var saucers = makeSaucers()
 
-func makeSaucers() [3]*graphics.Sprite {
-	var poses [3]*graphics.Sprite
+func makeSaucers() [3]*graphics.Canvas {
+	var poses [3]*graphics.Canvas
 	// The dome is drawn with physical radii. Keep its center fixed while
 	// the five running lights cycle through their three patterns.
 	const x, y = 16, 9
-	art := newArtwork(2*x*scale, 2*y*scale)
-	p := surface{art.Canvas}
-	for phase := range poses {
-		art.ClearTransparent()
+	makeStrip(poses[:], 2*x*scale, 2*y*scale)
+	for phase, frame := range poses {
+		p := surface{frame}
 		p.FillEllipse(x*scale, y*scale, 16, 15, aqua)
 		p.FillEllipse(x*scale, (y+2)*scale, 14, 13, 0x3870bc)
 		p.box(x-4, y-5, 4, 2, ice)
@@ -124,13 +124,14 @@ func makeSaucers() [3]*graphics.Sprite {
 			}
 			p.box(x+i*6-1, y+2, 3, 2, c)
 		}
-		poses[phase] = art.Sprite()
 	}
 	return poses
 }
 
 func (p pen) saucer(x, y, t int) {
-	p.nativeSprite(x, y, saucers[t/5%len(saucers)])
+	frame := saucers[t/5%len(saucers)]
+	size := frame.Size()
+	p.DrawCanvas(x*scale-size.X/2, y*scale-size.Y/2, frame, 1)
 }
 
 var normalShip, chargedShip = makeShips()
