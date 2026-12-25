@@ -619,6 +619,8 @@ The library upgrade accounted for the improvement in cycle time. On v0.4.0, draw
 
 ### Artwork gallery
 
+The repository tracks the Go artwork and [reference hashes](#pixel-references). Git ignores the exported sprites and pixel diagnostic PNGs under `benchmark-results/`. You can regenerate them from any checkout with the corresponding tools.
+
 Run `make export-sprites` and open the printed `index.html`. Select an image to see the source PNG. Toggle actual size or a light background to inspect crisp edges and transparent gaps. Each run creates a new directory under `benchmark-results/`. It includes the raw bugs, both poses with appendages, the pilot and saucer sheets and their individual frames, ships, projectiles, hearts, bricks, shelter damage, title lettering, planets, moons, ridges and HUD bars.
 
 To try a change, edit a PNG in the exported directory and run `make preview-sprites SPRITES=path/to/directory`. Keep the original dimensions and use only opaque or fully transparent pixels. Reload the gallery to see which entries differ from the game. Preview rewrites the gallery index and leaves the PNGs alone. Edits stay outside the game. Recreate any changes you want to keep in the Go artwork.
@@ -627,7 +629,7 @@ To try a change, edit a PNG in the exported directory and run `make preview-spri
 
 ### Diagnosing a pixel difference
 
-The diagnostic script renders its expected frame from `turbo-graphics-v0.21.2-baseline`. That tag and the [v0.22.0 reference baseline](#turbo-graphics-reference-baseline) have identical scene and replay hashes. If the older tag is missing locally, run `git fetch origin tag turbo-graphics-v0.21.2-baseline`.
+The diagnostic script renders the expected frame from the [v0.22.0 reference baseline](#turbo-graphics-reference-baseline) and the actual frame from your checkout. If the tag is missing locally, run `git fetch origin tag turbo-graphics-v0.22.0-baseline`.
 
 From the repository root, pass the first failing scene or replay label. Replay numbers are zero-based within each sequence.
 

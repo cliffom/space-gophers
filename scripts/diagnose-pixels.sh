@@ -3,11 +3,10 @@
 set -euo pipefail
 export GOWORK=off
 GO=${GO:-go}
-tag=turbo-graphics-v0.21.2-baseline
+tag=turbo-graphics-v0.22.0-baseline
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 git archive "$tag" | tar -xf - -C "$tmp"
-cp cmd/space-gophers/diagnostic_test.go "$tmp/cmd/space-gophers/"
 mkdir -p benchmark-results
 out=$(mktemp -d "$PWD/benchmark-results/pixels-XXXXXXXX")
 echo "Comparing ${FRAME:-wave} with $tag in $out"
