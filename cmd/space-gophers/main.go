@@ -83,16 +83,16 @@ func (a *animation) draw() {
 	}
 	a.redraw = false
 	if a.confirmingQuit {
+		// Rebuild both bars on entry and again when the prompt is dismissed.
+		a.pen.hudValid = false
 		a.game.drawPlayfield(a.pen)
 		a.pen.pause.drawQuitPrompt()
+		a.pen.hudValid = false
 		return
 	}
-	a.game.draw(a.pen)
-	if a.autoplay {
-		banner := a.pen.banner
-		banner.Clear(ink)
-		banner.text(124, 11, 2, "DEMO     M  "+soundAction(a.game.muted)+"     ESC  QUIT", lilac)
-	}
+	p := a.pen
+	p.demo = a.autoplay
+	a.game.draw(p)
 }
 
 func readInput(in graphics.Input) controls {

@@ -319,6 +319,63 @@ func TestTitleScreenAllocations(t *testing.T) {
 	}
 }
 
+func TestRetainedHUD(t *testing.T) {
+	p := testScreen(t)
+	g := startGame()
+	redraws := 0
+	for range waveFrames {
+		g.update(demo(&g))
+		if p.updateHUD(&g) {
+			redraws++
+		}
+	}
+	if redraws != 68 {
+		t.Fatalf("got %d HUD repaints in %d ticks, want 68", redraws, waveFrames)
+	}
+
+	// The cache key and paint must change on the same tick as the original
+	// segment-by-segment pulse test, including the last tick of twin fire.
+	for power := pulseTime; power >= 0; power-- {
+		g.power = power
+		lit := 0
+		for i := range pulseCost {
+			if i*pulseTime < power*pulseCost {
+				lit++
+			}
+		}
+		if got := p.hudState(&g).powered; got != lit {
+			t.Fatalf("power %d: got %d lit segments, want %d", power, got, lit)
+		}
+	}
+}
+
+func TestRetainedHUDClipping(t *testing.T) {
+	p, want := testScreen(t), testScreen(t)
+	gotFrame, wantFrame := newFrame(), newFrame()
+	g := startGame()
+	g.shots = []shot{{2, hudHeight + 1, 2, false}, {width - 2, height - hudHeight - 2, -5, true}}
+	g.power, g.pulseX = pulseTime-2, width/2
+	g.draw(p)
+	// Mark both bars to catch a redundant repaint as well as stray writes.
+	p.scores.Clear(coral)
+	p.status.Clear(gold)
+	for _, tick := range []int{1, 19, 45, 40*width - 1, 40 * width, 106 * width} {
+		g.tick = tick
+		g.draw(p)
+		p.ReadPixels(gotFrame.Pix)
+
+		// Draw the battle without a clip, then mask off the HUD.
+		want.sky(tick, g.wave, fullSky)
+		want.battle(&g)
+		want.scores.Clear(coral)
+		want.status.Clear(gold)
+		want.ReadPixels(wantFrame.Pix)
+		if !bytes.Equal(gotFrame.Pix, wantFrame.Pix) {
+			t.Fatalf("tick %d: clipped playfield or retained HUD differs", tick)
+		}
+	}
+}
+
 func TestHUDAllocations(t *testing.T) {
 	p := testScreen(t)
 	g := startGame()

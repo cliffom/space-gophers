@@ -324,6 +324,7 @@ func BenchmarkPrepareArtwork(b *testing.B) {
 func BenchmarkPlayfield(b *testing.B) {
 	b.Run("Gradient", func(b *testing.B) {
 		p := testScreen(b)
+		p.surface = p.field
 		l := landscapes[0]
 		b.ReportAllocs()
 		for b.Loop() {
@@ -332,6 +333,7 @@ func BenchmarkPlayfield(b *testing.B) {
 	})
 	b.Run("Mountains", func(b *testing.B) {
 		p := testScreen(b)
+		p.surface = p.field
 		l := landscapes[0]
 		p.mountains(l, 0, playfieldSky)
 		tick := 0
@@ -343,6 +345,7 @@ func BenchmarkPlayfield(b *testing.B) {
 	})
 	b.Run("Sky", func(b *testing.B) {
 		p := testScreen(b)
+		p.surface = p.field
 		p.sky(0, 1, playfieldSky)
 		tick := 0
 		b.ReportAllocs()
@@ -359,5 +362,23 @@ func BenchmarkNewPen(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		newPen(screen)
+	}
+}
+
+// Replay the first wave's HUD inputs without timing the simulation. As in
+// BenchmarkGameplay, draw after each update, including the change to wave 2.
+func BenchmarkHUDWave(b *testing.B) {
+	p := testScreen(b)
+	g := startGame()
+	states := make([]game, waveFrames)
+	for i := range states {
+		g.update(demo(&g))
+		states[i] = g
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		for i := range states {
+			p.updateHUD(&states[i])
+		}
 	}
 }

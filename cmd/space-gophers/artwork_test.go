@@ -130,7 +130,7 @@ func visitArtwork(t *testing.T, group func(string), add func(string, *graphics.C
 		add(fmt.Sprintf("bug-%d", kind), a.Canvas)
 		for step := range 2 {
 			a := newArtwork(36*scale, 22*scale)
-			pen{surface: surface{a.Canvas}}.bug(18, 11, kind, step)
+			pen{surface: surface{Canvas: a.Canvas}}.bug(18, 11, kind, step)
 			add(fmt.Sprintf("bug-%d-step-%d", kind, step), a.Canvas)
 		}
 	}

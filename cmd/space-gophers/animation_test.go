@@ -194,6 +194,51 @@ func TestDemoBanner(t *testing.T) {
 	check(false, "DEMO     M  MUTE     ESC  QUIT")
 }
 
+func TestRetainedHUDTransitions(t *testing.T) {
+	a := animation{game: startGame(), pen: testScreen(t)}
+	want := testScreen(t)
+	gotFrame, wantFrame := newFrame(), newFrame()
+	check := func(label string) {
+		t.Helper()
+		a.redraw = true
+		a.draw()
+		a.pen.ReadPixels(gotFrame.Pix)
+
+		// Rebuild the reference from scratch with the original layer order.
+		g := &a.game
+		want.sky(g.tick, g.wave, fullSky)
+		want.battle(g)
+		want.hud(g)
+		if a.confirmingQuit {
+			want.pause.drawQuitPrompt()
+		} else if a.autoplay {
+			want.demoBanner(g.muted)
+		}
+		want.ReadPixels(wantFrame.Pix)
+		if !bytes.Equal(gotFrame.Pix, wantFrame.Pix) {
+			t.Fatalf("%s: retained HUD differs from full repaint", label)
+		}
+	}
+	check("first draw")
+	a.game.best++
+	check("new best")
+	a.autoplay = true
+	check("demo")
+	a.game.muted = true
+	check("muted demo")
+	// Exercise the renderer even though normal demo input exits directly.
+	a.confirmingQuit = true
+	check("prompt over demo")
+	a.confirmingQuit = false
+	check("cancel into demo")
+	a.autoplay = false
+	check("leave demo")
+	a.game.mode, a.redraw = title, true
+	a.draw()
+	a.game.mode = playing
+	check("return from title with identical scores")
+}
+
 func TestDemoClearsWave(t *testing.T) {
 	for _, hz := range []int{30, 60, 120} {
 		t.Run(fmt.Sprintf("%dHz", hz), func(t *testing.T) {

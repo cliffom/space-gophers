@@ -6,8 +6,8 @@ All code lives in [cmd/space-gophers](../cmd/space-gophers/). To work in Turbo G
 
 1. [main.go](../cmd/space-gophers/main.go) creates a 960×720 Turbo Graphics canvas. It paints the title before calling `AnimateFixed` at 60 Hz. Turbo Graphics buffers taps between ticks and reports held controls on each update. The game plays sounds per tick and draws once per batch, retaining an unchanged pause, help or game-over screen. `Input.Interrupted()` and `Gamepad.Disconnected()` pause an active battle.
 2. [game.go](../cmd/space-gophers/game.go) moves the ship and sweeps each shot pixel by pixel. [fleet.go](../cmd/space-gophers/fleet.go) finds the lowest exposed bug in each column and stores each shelter as eight 16-bit rows. The collision check and renderer read the same bits.
-3. [draw.go](../cmd/space-gophers/draw.go) composes the playfield and instruments. [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 playfield to the canvas. Star rays and HUD dividers use `LineWithStyle` at a width of two canvas pixels. A stroke with matching endpoints draws one 2×2 dot. Boxes use `FillRectangle`, pulse rings use `CircleWithStyle` and panel borders use `RectangleWithStyle`. The canvas retains the picture when the game is paused.
-4. [sky.go](../cmd/space-gophers/sky.go) draws a tilted planet ring in two passes, a scrolling starfield and two mountain ridges. [sprites.go](../cmd/space-gophers/sprites.go) animates the bugs. [title.go](../cmd/space-gophers/title.go) draws the helmet and shaded lettering.
+3. [draw.go](../cmd/space-gophers/draw.go) draws the battle between the [retained HUD bars](#retained-hud-and-precomputed-scenery). [pen.go](../cmd/space-gophers/pen.go) maps a 480×360 logical screen to the canvas. Star rays and HUD dividers use `LineWithStyle` at a width of two canvas pixels. Boxes use `FillRectangle`, pulse rings use `CircleWithStyle` and panel borders use `RectangleWithStyle`. The canvas retains the picture when the game is paused.
+4. [sky.go](../cmd/space-gophers/sky.go) prepares the stars and haze at startup. During play it scrolls the starfield and two mountain ridges. [sprites.go](../cmd/space-gophers/sprites.go) animates the bugs. [title.go](../cmd/space-gophers/title.go) draws the helmet and shaded lettering.
 5. [sound.go](../cmd/space-gophers/sound.go) synthesizes mono PCM and plays effects on a separate goroutine. The simulation continues if the audio device is unavailable.
 
 [demo.go](../cmd/space-gophers/demo.go) steers toward the nearest occupied column and spends a full pulse immediately. The live demo, benchmarks and visual tests use the same pilot and game rules.
@@ -85,9 +85,71 @@ git worktree remove "$baseline"
 echo "$results"
 ```
 
+### Retained HUD and precomputed scenery
+
+We compared the [HUD overdraw baseline](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-hud-overdraw-baseline) (`1756cad`), the same game with HUD reuse alone (P1) and the version with both changes (P1 + P2). All three builds use Turbo Graphics v0.22.0 and the same six PNGs and pixel references.
+
+**P1 keeps the HUD pixels on the screen.** The [renderer](../cmd/space-gophers/draw.go) clips the sky and battle to logical rows 32–327. It repaints both bars together when the score, best score, wave, lives, visible pulse segments, sound setting or demo banner changes. During twin fire the countdown advances every tick, but the meter has only eight segments. Returning from the title or entering or dismissing the quit prompt forces a repaint.
+
+**P2 prepares the scenery once.** [makeScenery](../cmd/space-gophers/sky.go) consumes the original seeded sequence in order, including stars hidden by the score bar. It stores 340 stars and 80 haze bands with colors for all three palettes. The frame loop computes four scroll offsets, keeps the original twinkle timing and draws ordinary stars as 2×2 physical rectangles. Shooting stars still move independently.
+
+#### Rendering results
+
+**Gameplay took 11.12% less time per tick and a warmed wave took 11.85% less time.** The table shows six-round medians. Negative changes mean less time. The [full results](benchmarks-retained-hud.csv) include the timings, allocations, confidence intervals and pairwise comparisons.
+
+| Work | HUD overdraw tag | P1 | P1 + P2 | Final vs tag | p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Gameplay` | 72.50 µs | 65.12 µs | 64.44 µs | -11.12% | 0.002 |
+| `GameplayFixedWave` | 72.20 µs | 65.30 µs | 63.79 µs | -11.65% | 0.002 |
+| `FullWave/Fresh` | 135.46 ms | 121.60 ms | 120.50 ms | -11.05% | 0.002 |
+| `FullWave/Reused` | 136.06 ms | 121.24 ms | 119.94 ms | -11.85% | 0.002 |
+| `HUDWave` | 17.308 ms | 0.654 ms | 0.649 ms | -96.25% | 0.002 |
+| `HUD` | 9.21 µs | 9.37 µs | 9.33 µs | +1.24% | 0.240 |
+| `Playfield/Sky` | 57.09 µs | 57.70 µs | 57.12 µs | +0.05% | 0.937 |
+| `Title` | 113.48 µs | 113.50 µs | 113.03 µs | -0.40% | 0.937 |
+| `NewPen` | 9.73 µs | 9.78 µs | 10.03 µs | +3.03% | 0.065 |
+
+The 30, 60 and 120 Hz clock replays with drawing took 10.73%, 11.79% and 11.74% less time respectively. These measurements exclude window presentation. The HUD and sky measurements isolate parts of the same work and should not be added to the gameplay totals.
+
+**Where the time went.** Only 68 of 1,882 first-wave ticks needed a HUD repaint. Skipping the other 1,814 explains most of the savings. `HUDWave` includes all 1,882 checks and the resulting paints. A single forced repaint (`HUD`) cost about the same in all three builds.
+
+**Ten-round repeat.** Gameplay fell from 71.46 to 62.65 µs per tick (−12.33%), the fixed-length run from 71.16 to 62.65 µs per tick (−11.96%) and the warmed wave from 134.07 to 118.26 ms (−11.79%). All three comparisons with the tag had p < 0.001. Title time was essentially unchanged (+0.01%, p = 0.684).
+
+P1 alone saved 10.77% per gameplay tick in the repeat. The incremental benefit of P2 was inconclusive in the six-round suite. In the repeat, P2 reduced background time by another 1.40% (p = 0.005), gameplay time by 1.75% (p = 0.001) and warmed wave time by 1.44% (p = 0.043) relative to P1.
+
+**Shelter follow-up.** Intact shelters took 40 ns longer to draw in the full suite (+2.56%, p = 0.030). That slowdown did not recur over ten additional rounds (−3.07%, p = 0.280). Neither damaged shelters nor the full damage sequence showed a significant timing change in the follow-up.
+
+**Memory.** All three builds used 0 B and 0 allocations per warmed wave. A fresh wave allocated 1,280 bytes in eight allocations in each build. Creating a pen went from 168,149 bytes in 36 allocations to 168,429 bytes in 38 allocations. P2 shares its tables across pens. On arm64, `go tool nm -size` reported 8,160 bytes for the stars and 3,840 bytes for the haze. Those 12,000 bytes are separate from pen creation.
+
+**Pixel identity.** All three builds matched the unchanged [11 scenes and 2,074 replay frames](#pixel-references) on standalone, offset and nested canvases. A separate run matched 2,379 additional RGBA hashes per build across the three palettes. These covered skipped draws, mute and demo changes, help, pause, quit, title transitions, all pulse levels, shots crossing both HUD edges and ticks immediately before, at and after each star group's wrap. The `title`, `paused`, `game-742` and `cases-191` diagnostic PNGs were byte-identical to the tag.
+
+<details>
+<summary>How to repeat the retained HUD comparison</summary>
+
+Use three separate source copies. Append `BenchmarkHUDWave` from [components_test.go](../cmd/space-gophers/components_test.go) to the tag's benchmarks and call `p.hud(&states[i])` in its loop to reproduce the original unconditional paint. To build P1 from the final version, restore the tag's `sky.go` and use `p.pixelY(mountainTop)` for both mountain draws. Keep the new playfield view in P1 and P1 + P2. Both use that view in the three `BenchmarkPlayfield` cases too.
+
+On an Apple M4 Max on AC power with macOS 27.2.1 arm64 and Go 1.27.5, we used `GOWORK=off GOPROXY=off GOMAXPROCS=1 CGO_ENABLED=0 GOFLAGS=''` with dependencies cached. Compile each copy once with `go test -mod=readonly -c -o "$binary" ./cmd/space-gophers` using an absolute output path. Run the tests from each copy's `cmd/space-gophers` directory. Discard a 100 ms warm-up of all benchmarks.
+
+Run the following pair in each directory with `focus='.'` for six rounds. With A = tag, B = P1 and C = P1 + P2, use ABC, CBA, BCA, ACB, CAB, BAC. Save the 1,882-tick runs separately as `GameplayFixedWave`. Then cycle through the same orders for ten rounds with the narrower filter below.
+
+```sh
+"$binary" -test.run '^$' -test.bench "$focus" -test.benchmem -test.benchtime=250ms
+"$binary" -test.run '^$' -test.bench '^BenchmarkGameplay$' -test.benchmem -test.benchtime=1882x
+```
+
+```sh
+focus='^Benchmark(Playfield|SkyGradient|Planet|Shots|Gameplay|Title|HUD|HUDWave|Swarm|NewPen)$|^Benchmark(Mountains|FullWave|Projectiles)$/^(Scrolling|Reused|FullWave|FullCycle)$|^BenchmarkClockReplay$/^60Hz$/^WithDraw$'
+```
+
+For the shelter follow-up, use `focus='^BenchmarkShelters$'` for a separate 100 ms warm-up and ten rounds of the 250 ms command. The 55 full-suite cases, 18 focused cases and three shelter cases gave 1,620 samples across the three builds.
+
+We used `benchstat` at `331cfee220ce` for all three pairwise comparisons. The CSV gives medians for time, bytes and allocations per operation. Each CI column gives the larger distance from the median to either end of its 95% interval, rounded to a percentage. P-values are two-sided and unadjusted for multiple comparisons.
+
+</details>
+
 ### Avoiding HUD overdraw
 
-The [playfield renderer](../cmd/space-gophers/draw.go) always paints opaque score and status bars over the top and bottom 32 logical rows. The [sky renderer](../cmd/space-gophers/sky.go) uses that guarantee in two steps. The title and standalone bug poses still need a full background, so the caller chooses the mode explicitly.
+At the [HUD overdraw baseline](#turbo-graphics-reference-baseline), the playfield renderer repainted opaque score and status bars over the top and bottom 32 logical rows every frame. The [sky renderer](../cmd/space-gophers/sky.go) uses that coverage in two steps. The title and standalone bug poses still need a full background, so the caller chooses the mode explicitly.
 
 1. **P1** draws gradient bands only from row 32 through 327. Keeping the original row coordinates preserves every color. This skips 16 fills of 960×8 physical pixels and the 960×48 solid base below the ridges.
 2. **P2** draws the top 66 rows of the 480×74 mountain cache. A single `Canvas.View` created with the pen shares the original pixels, so both modes see the same 63 ridge refreshes per 855 ticks. The status bar covers the remaining eight rows.
@@ -637,7 +699,7 @@ At startup, [pen.go](../cmd/space-gophers/pen.go) passes the original five-bit r
 
 The [HUD](../cmd/space-gophers/draw.go) pads the score and best score to six digits and the wave to two. Floating scores stay centered without padding. `TextSizeWithStyle` measures each HUD value at 1×. Values that fit at 3× keep their original centers. Longer values align to the right of the available field and shrink to 2× or 1× when needed. [TestHUDNumbers](../cmd/space-gophers/render_test.go) checks digit placement through the largest positive `int`.
 
-[newPen](../cmd/space-gophers/pen.go) creates six reusable screen views with `Canvas.View`. Each view clips drawing to its own bounds and shares the screen's pixels. The score bar occupies the first 32 logical rows and the status bar occupies the last 32. The demo banner starts at (242, 2) within the status bar, leaving the pulse meter and divider intact. The title screen draws its credit in the same status area without clearing the sky behind it.
+[newPen](../cmd/space-gophers/pen.go) creates seven reusable screen views with `Canvas.View`. Each view clips drawing to its own bounds and shares the screen's pixels. The playfield view is 960×592 physical pixels. Its `pixelY` helper subtracts the 32-row score bar before scaling, so game coordinates stay the same. The status bar occupies the last 32 logical rows. The demo banner starts at (242, 2) within the status bar, leaving the pulse meter and divider intact. The title screen draws its credit in the same status area without clearing the sky behind it.
 
 The help, pause and game-over panels share a [frame drawing routine](../cmd/space-gophers/draw.go) that reads the view's dimensions. The panels, title screen and wave-clear message use the same `centered` helper to place text halfway across the current drawing surface. To move a panel vertically, change its starting row in `newPen`. [TestPanelRedrawAllocations](../cmd/space-gophers/render_test.go) checks that all three screens redraw without heap allocations, including a six-digit game-over score. The mountain and shelter caches keep separate transparent canvases for drawing at 2× scale.
 
@@ -680,7 +742,8 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkProjectiles/NormalLaser`, `ChargedLaser` and `EnemyShot` | One fully visible projectile sprite at 2× |
 | `BenchmarkProjectiles/FullWave` | Draw the [first wave’s projectile sequence](#drawing-projectiles) across 1,882 frames |
 | `BenchmarkText` | The SCORE label at 2× and six preformatted digits at 3× |
-| `BenchmarkHUD` | The full in-game display, including score formatting, with 12,345 points |
+| `BenchmarkHUD` | Force a full repaint of both bars, including score formatting, with 12,345 points |
+| `BenchmarkHUDWave` | Replay 1,882 recorded HUD states with reuse, including change detection and repaints, excluding simulation and the playfield |
 | `BenchmarkHUDNumbers` | Format and draw just the score, best score and wave, including leading zeros |
 | `BenchmarkShelters/Intact` | Four intact shelters with a warm cache |
 | `BenchmarkShelters/Damaged` | Four shelters with three impacts each and a warm cache |
@@ -837,6 +900,7 @@ Both tests run on a standalone canvas, an offset view and a nested view. Every v
 - [TestFullReplay](../cmd/space-gophers/replay_test.go) checks [2,074 hashes](../cmd/space-gophers/testdata/replay_hashes.txt) from the original sprite comparison. Frames `game 0` through `game 1881` cover every first-wave tick, starting before the first pilot input. Frames `cases 0` through `cases 191` exercise all four life counts across 48 exhaust ticks, both ship palettes, clipped sprites and overlapping shots. The case index is `lives * 48 + tick`.
 - [TestRenderHashes](../cmd/space-gophers/render_test.go) checks [11 scenes](../cmd/space-gophers/testdata/render_hashes.txt), including menus, gameplay, a second wave and both bug poses at the canvas edges.
 - [TestPlayfieldBackground](../cmd/space-gophers/render_test.go) checks the gradient and ridges before the HUD is drawn. It compares the visible rows with a full render and checks that neither layer writes into the two bars, across all palettes and both ridge scroll boundaries.
+- [TestRetainedHUD and TestRetainedHUDClipping](../cmd/space-gophers/render_test.go) check the first-wave repaint count, pulse thresholds, and clipping of shots and rings while the bars retain their pixels. [TestRetainedHUDTransitions](../cmd/space-gophers/animation_test.go) compares a fresh repaint with the retained display across demo, mute, quit and title transitions.
 - [TestPilotFrames](../cmd/space-gophers/render_test.go) checks all four pilot poses against RGBA hashes taken from the original Go artwork, then tests the blink and antenna transitions at the center and both edges. Only change the four expected hashes after reviewing an intentional edit.
 - [TestScreenTransitions](../cmd/space-gophers/animation_test.go) reaches the title, help, first wave and muted pause screens with both keyboard and controller input. It compares the resulting pixels with the same scene hashes. Separate checks verify that idle pause and game-over frames retain their pixels and that the demo banner switches between MUTE and UNMUTE.
 - [TestQuitPrompt](../cmd/space-gophers/animation_test.go) injects a close request between ticks, checks that play stays frozen and compares the entire screen before and after cancellation.

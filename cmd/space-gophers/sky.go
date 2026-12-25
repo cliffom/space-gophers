@@ -25,7 +25,7 @@ func blend(a, b color, n, d int) color {
 	return part(16) | part(8) | part(0)
 }
 
-// Only use playfieldSky when the opaque score and status bars will follow.
+// Only use playfieldSky between the opaque score and status bars.
 // A full-screen render can use a wave palette too, so wave alone cannot decide.
 type skyMode int
 
@@ -49,29 +49,65 @@ func (p pen) skyGradient(l landscape, mode skyMode) {
 	}
 }
 
-func (p pen) sky(t, wave int, mode skyMode) {
-	index := max(0, wave-1) % len(landscapes)
-	l := landscapes[index]
-	p.skyGradient(l, mode)
+type skyStar struct {
+	x, y int
+	ink  color
+}
 
-	// Seeded positions keep the sky stable between frames and replays.
+type hazeBand struct {
+	x, y, w, h int
+	ink        [len(landscapes)]color
+}
+
+var stars, hazeBands = makeScenery()
+
+// Use the same stream for both layers. The haze positions depend on every
+// star, including stars hidden by the score bar during gameplay.
+func makeScenery() (stars [340]skyStar, bands [80]hazeBand) {
 	seed := uint32(947)
 	random := func(n int) int {
 		seed = 1664525*seed + 1013904223
 		return int(seed>>8) % n
 	}
-	for i := 0; i < 340; i++ {
-		x, y := (random(width)+t/(40+i%4*22))%width, random(295)
-		c := [...]color{0x50467d, 0x39376c, 0x7366a3, 0x685899, 0xad96d4}[i%5]
+	colors := [...]color{0x50467d, 0x39376c, 0x7366a3, 0x685899, 0xad96d4}
+	for i := range stars {
+		stars[i] = skyStar{random(width), random(295), colors[i%len(colors)]}
+	}
+	for i := range bands {
+		b := &bands[i]
+		b.x, b.y = random(width), random(55)+252
+		b.w, b.h = random(41)+3, random(2)+1
+		for j, l := range landscapes {
+			b.ink[j] = blend(l.haze, l.horizon, (b.y-240)/4, 24)
+		}
+	}
+	return stars, bands
+}
+
+func (p pen) sky(t, wave int, mode skyMode) {
+	index := max(0, wave-1) % len(landscapes)
+	l := landscapes[index]
+	p.skyGradient(l, mode)
+
+	// Each group advances one pixel at its own interval.
+	offsets := [...]int{t / 40 % width, t / 62 % width, t / 84 % width, t / 106 % width}
+	for i, star := range stars {
+		// A twinkling star can reach two rows below its center.
+		if mode == playfieldSky && star.y+2 < hudHeight {
+			continue
+		}
+		x := star.x + offsets[i%len(offsets)]
+		if x >= width {
+			x -= width
+		}
 		if i%17 == 0 {
-			r := 1
+			r, c := 1, star.ink
 			if (t+i*9)%174 < 32 {
-				r = 2
-				c = ice
+				r, c = 2, ice
 			}
-			p.star(x, y, r, c)
+			p.star(x, star.y, r, c)
 		} else {
-			p.dot(x, y, c)
+			p.box(x, star.y, 1, 1, star.ink)
 		}
 	}
 	for i := 0; i < 3; i++ {
@@ -90,9 +126,8 @@ func (p pen) sky(t, wave int, mode skyMode) {
 		p.centeredSprite(418, 218, wavePlanets[index])
 		p.nativeSprite(45, 117, waveMoons[index])
 	}
-	for i := 0; i < 80; i++ {
-		x, y := random(width), random(55)+252
-		p.box(x, y, random(41)+3, random(2)+1, blend(l.haze, l.horizon, (y-240)/4, 24))
+	for _, b := range hazeBands {
+		p.box(b.x, b.y, b.w, b.h, b.ink[index])
 	}
 	p.mountains(l, t, mode)
 }
@@ -215,10 +250,10 @@ func (p pen) mountains(l landscape, t int, mode skyMode) {
 	p.ridges.update(l, t)
 	// The status bar covers the entire solid base during gameplay.
 	if mode == playfieldSky {
-		p.DrawCanvas(0, mountainTop*scale, p.ridges.playfield, scale)
+		p.DrawCanvas(0, p.pixelY(mountainTop), p.ridges.playfield, scale)
 		return
 	}
-	p.DrawCanvas(0, mountainTop*scale, p.ridges.art.Canvas, scale)
+	p.DrawCanvas(0, p.pixelY(mountainTop), p.ridges.art.Canvas, scale)
 	p.box(0, mountainBottom, width, height-mountainBottom, ink)
 }
 

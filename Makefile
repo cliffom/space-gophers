@@ -32,7 +32,7 @@ diagnose-pixels:
 	@GO="$(GO)" bash scripts/diagnose-pixels.sh
 
 verify-pixels: verify-sprites
-	$(GO) test -count=1 -v -run '^Test(RenderHashes|PlayfieldBackground|PilotFrames|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw|HUDNumbers|QuitPrompt)$$' $(GAME)
+	$(GO) test -count=1 -v -run '^Test(RenderHashes|PlayfieldBackground|PilotFrames|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw|HUDNumbers|RetainedHUD.*|QuitPrompt)$$' $(GAME)
 
 bench:
 	$(GO) test -run '^$$' -bench . -benchmem $(GAME)
@@ -50,7 +50,7 @@ bench-projectiles:
 	$(GO) test -run '^TestProjectileSequence$$' -bench '^Benchmark(Shots|Projectiles)$$' -benchmem -benchtime=450ms $(GAME)
 
 bench-components:
-	$(GO) test -run '^$$' -bench '^Benchmark(MakeBuiltinSprites|MakeBugSprites|PreparePilot|PrepareSaucer|PrepareArtwork|MakeFonts|Ship|Hearts|Shots|Projectiles|Text|HUD|HUDNumbers|Shelters|SkyGradient|Playfield|NewPen|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
+	$(GO) test -run '^$$' -bench '^Benchmark(MakeBuiltinSprites|MakeBugSprites|PreparePilot|PrepareSaucer|PrepareArtwork|MakeFonts|Ship|Hearts|Shots|Projectiles|Text|HUD|HUDWave|HUDNumbers|Shelters|SkyGradient|Playfield|NewPen|Planet|TitleLettering|Pilot|Mountains|Moon|Saucer)$$' -benchmem $(GAME)
 
 compare-graphics:
 	@GO="$(GO)" bash scripts/compare-graphics.sh

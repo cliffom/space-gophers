@@ -31,8 +31,8 @@ func (p pen) bug(x, y, kind, step int) {
 	last := top + bugHeight - 1
 	body := image.Rect(0, top, bugWidth, last)
 	feet := image.Rect(0, last, bugWidth, last+1)
-	p.DrawSpriteRegion((x-13)*scale, (y-9)*scale, bugSheet, body, 2*scale, graphics.FlipNone)
-	p.DrawSpriteRegion((x-14+pose*2)*scale, (y+7)*scale, bugSheet, feet, 2*scale, graphics.FlipNone)
+	p.DrawSpriteRegion((x-13)*scale, p.pixelY(y-9), bugSheet, body, 2*scale, graphics.FlipNone)
+	p.DrawSpriteRegion((x-14+pose*2)*scale, p.pixelY(y+7), bugSheet, feet, 2*scale, graphics.FlipNone)
 	for _, s := range []int{-1, 1} {
 		u := x + 12*s - 1
 		switch kind {
@@ -64,7 +64,7 @@ func makeSaucers() [3]*graphics.Canvas {
 func (p pen) saucer(x, y, t int) {
 	frame := saucers[t/5%len(saucers)]
 	size := frame.Size()
-	p.DrawCanvas(x*scale-size.X/2, y*scale-size.Y/2, frame, 1)
+	p.DrawCanvas(x*scale-size.X/2, p.pixelY(y)-size.Y/2, frame, 1)
 }
 
 var normalShip, chargedShip = makeShips()
@@ -86,7 +86,7 @@ func (p pen) ship(x, y, t int, charged bool) {
 		p.box(u-2, y+6, 5, 6+t/3%4, 0x3b8aff)
 		p.box(u-1, y+6, 3, 4+t/4%4, aqua)
 	}
-	p.DrawSprite((x-15)*scale, (y-9)*scale, body, scale)
+	p.DrawSprite((x-15)*scale, p.pixelY(y-9), body, scale)
 }
 
 var fullHeart, emptyHeart = makeHearts()

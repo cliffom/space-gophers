@@ -8,15 +8,21 @@ import (
 
 type color = graphics.Color
 
-// A surface draws in logical pixels relative to its own origin.
-type surface struct{ *graphics.Canvas }
+// Most views use local coordinates. The playfield keeps the game's logical
+// screen coordinates so objects can cross its edges without touching the HUD.
+type surface struct {
+	*graphics.Canvas
+	top int
+}
+
+func (s surface) pixelY(y int) int { return (y - s.top) * scale }
 
 func (s surface) view(x0, y0, x1, y1 int) surface {
-	c, err := s.View(image.Rect(x0*scale, y0*scale, x1*scale, y1*scale))
+	c, err := s.View(image.Rect(x0*scale, s.pixelY(y0), x1*scale, s.pixelY(y1)))
 	if err != nil {
 		panic(err)
 	}
-	return surface{c}
+	return surface{Canvas: c}
 }
 
 const (
@@ -26,21 +32,32 @@ const (
 
 type pen struct {
 	surface
+	*screenCache
+	demo bool
+}
+
+// Copies of a pen share the views and the state of the pixels they retain.
+type screenCache struct {
+	field                  surface
+	lastHUD                hudState
+	hudValid               bool
 	scores, status, banner surface
 	help, pause, gameOver  surface
 	ridges                 *mountainCache
-	covers                 *[coverCount]shelterCache
+	covers                 [coverCount]shelterCache
 }
 
 func newPen(screen *graphics.Canvas) pen {
-	full := surface{screen}
+	full := surface{Canvas: screen}
 	status := full.view(0, height-hudHeight, width, height)
 	newPanel := func(y, h int) surface {
 		const left = (width - panelWidth) / 2
 		return full.view(left, y, left+panelWidth, y+h)
 	}
-	p := pen{
-		surface:  full,
+	field := full.view(0, hudHeight, width, height-hudHeight)
+	field.top = hudHeight
+	cache := &screenCache{
+		field:    field,
 		scores:   full.view(0, 0, width, hudHeight),
 		status:   status,
 		banner:   status.view(242, 2, width, hudHeight),
@@ -48,12 +65,11 @@ func newPen(screen *graphics.Canvas) pen {
 		pause:    newPanel(124, 103),
 		gameOver: newPanel(116, 123),
 		ridges:   newMountainCache(),
-		covers:   new([coverCount]shelterCache),
 	}
-	for i := range p.covers {
-		p.covers[i].art = newArtwork(coverCols*brick, coverRows*brick)
+	for i := range cache.covers {
+		cache.covers[i].art = newArtwork(coverCols*brick, coverRows*brick)
 	}
-	return p
+	return pen{surface: full, screenCache: cache}
 }
 
 // Artwork uses the native coordinates of its transparent canvas.
@@ -73,12 +89,12 @@ func (a artwork) box(x, y, w, h int, c color) {
 }
 
 func (p pen) centeredSprite(x, y int, s *graphics.Sprite) {
-	p.DrawSprite((x-s.Width()/2)*scale, (y-s.Height()/2)*scale, s, scale)
+	p.DrawSprite((x-s.Width()/2)*scale, p.pixelY(y-s.Height()/2), s, scale)
 }
 
 // The moon uses curves drawn at screen resolution.
 func (p pen) nativeSprite(x, y int, s *graphics.Sprite) {
-	p.DrawSprite(x*scale-s.Width()/2, y*scale-s.Height()/2, s, 1)
+	p.DrawSprite(x*scale-s.Width()/2, p.pixelY(y)-s.Height()/2, s, 1)
 }
 
 const (
@@ -96,7 +112,7 @@ func (p surface) box(x, y, w, h int, c color) {
 	if w <= 0 || h <= 0 {
 		return
 	}
-	p.FillRectangle(x*scale, y*scale, (x+w)*scale-1, (y+h)*scale-1, c)
+	p.FillRectangle(x*scale, p.pixelY(y), (x+w)*scale-1, p.pixelY(y+h)-1, c)
 }
 
 func (p pen) dot(x, y int, c color) { p.line(x, y, x, y, c) }
@@ -104,7 +120,7 @@ func (p pen) dot(x, y int, c color) { p.line(x, y, x, y, c) }
 // At 2×, the square stroke extends right and down from each endpoint,
 // covering one logical pixel through both ends of an axis-aligned line.
 func (p surface) line(x0, y0, x1, y1 int, c color) {
-	p.LineWithStyle(x0*scale, y0*scale, x1*scale, y1*scale, graphics.LineStyle{Width: scale}, c)
+	p.LineWithStyle(x0*scale, p.pixelY(y0), x1*scale, p.pixelY(y1), graphics.LineStyle{Width: scale}, c)
 }
 
 func (p pen) star(x, y, r int, c color) {
@@ -158,7 +174,7 @@ func (p surface) centered(y, size int, s string, c color) {
 
 // Text size is in physical pixels, allowing half steps on the logical grid.
 func (p surface) text(cx, y, size int, s string, c color) {
-	p.TextWithStyle(cx*scale, y*scale, s, graphics.TextStyle{
+	p.TextWithStyle(cx*scale, p.pixelY(y), s, graphics.TextStyle{
 		Face: gameFont, Scale: size, Align: graphics.TextCenter,
 	}, c)
 }

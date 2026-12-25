@@ -15,7 +15,11 @@ const (
 
 func (g *game) draw(p pen) {
 	if g.mode == title {
+		p.hudValid = false
 		p.titleScreen(g)
+		if p.demo {
+			p.demoBanner(g.muted)
+		}
 	} else {
 		g.drawPlayfield(p)
 	}
@@ -44,9 +48,10 @@ func (g *game) draw(p pen) {
 }
 
 func (g *game) drawPlayfield(p pen) {
+	p.surface = p.field
 	p.sky(g.tick, g.wave, playfieldSky)
 	p.battle(g)
-	p.hud(g)
+	p.updateHUD(g)
 }
 
 func (p surface) drawQuitPrompt() {
@@ -71,8 +76,8 @@ func (p pen) battle(g *game) {
 	if g.power > pulseTime-32 {
 		r := (pulseTime - g.power) * scale * 16
 		style := graphics.LineStyle{Width: pulseRingWidth}
-		p.CircleWithStyle(g.pulseX*scale, shipY*scale, r, style, ice)
-		p.CircleWithStyle(g.pulseX*scale, shipY*scale, r+4, style, aqua)
+		p.CircleWithStyle(g.pulseX*scale, p.pixelY(shipY), r, style, ice)
+		p.CircleWithStyle(g.pulseX*scale, p.pixelY(shipY), r+4, style, aqua)
 	}
 	p.shots(g.shots)
 	if g.lives > 0 && (g.immune/5)%2 == 0 {
@@ -135,7 +140,7 @@ func (p pen) shelters(covers []shelter) {
 		s := &p.covers[i]
 		s.update(b)
 		if b != (shelter{}) {
-			p.DrawCanvas(coverLeft(i)*scale, coverY*scale, s.art.Canvas, scale)
+			p.DrawCanvas(coverLeft(i)*scale, p.pixelY(coverY), s.art.Canvas, scale)
 		}
 	}
 }
@@ -143,14 +148,14 @@ func (p pen) shelters(covers []shelter) {
 func (p pen) shots(shots []shot) {
 	for _, s := range shots {
 		if s.dy >= 0 {
-			p.DrawSprite((s.x-3)*scale, (s.y-10)*scale, enemyShot, scale)
+			p.DrawSprite((s.x-3)*scale, p.pixelY(s.y-10), enemyShot, scale)
 			continue
 		}
 		beam := normalLaser
 		if s.charged {
 			beam = chargedLaser
 		}
-		p.DrawSprite((s.x-2)*scale, s.y*scale, beam, scale)
+		p.DrawSprite((s.x-2)*scale, p.pixelY(s.y), beam, scale)
 	}
 }
 
@@ -164,7 +169,37 @@ func (p surface) hearts(lives int) {
 	}
 }
 
-func (p pen) hud(g *game) {
+// Track the visible meter segments, not the countdown between changes.
+type hudState struct {
+	score, best, wave, lives int
+	charge, powered          int
+	muted, demo              bool
+}
+
+func (p pen) hudState(g *game) hudState {
+	state := hudState{score: g.score, best: g.best, wave: g.wave, lives: g.lives, muted: g.muted, demo: p.demo}
+	if g.power > 0 {
+		state.powered = (g.power*pulseCost + pulseTime - 1) / pulseTime
+	} else {
+		state.charge = g.charge
+	}
+	return state
+}
+
+func (p pen) updateHUD(g *game) bool {
+	state := p.hudState(g)
+	if p.hudValid && p.lastHUD == state {
+		return false
+	}
+	p.paintHUD(g, state)
+	return true
+}
+
+// Standalone draws and the full-repaint benchmark always paint both bars.
+func (p pen) hud(g *game) { p.paintHUD(g, p.hudState(g)) }
+
+func (p pen) paintHUD(g *game, state hudState) {
+	p.lastHUD, p.hudValid = state, true
 	top := p.scores
 	top.Clear(ink)
 	top.line(0, hudHeight-1, width-1, hudHeight-1, 0x433774)
@@ -181,21 +216,28 @@ func (p pen) hud(g *game) {
 	bar.text(29, 13, 2, "PULSE", aqua)
 	for i := range pulseCost {
 		c := color(0x3a315d)
-		if g.power > 0 {
-			if i*pulseTime < g.power*pulseCost {
-				c = aqua
-			}
-		} else if i < g.charge {
+		if i < state.powered {
+			c = aqua
+		} else if i < state.charge {
 			c = gold
 		}
 		bar.box(55+i*10, 12, 8, 9, c)
 	}
-	if g.power > 0 {
+	if state.powered > 0 {
 		bar.text(175, 13, 2, "TWIN FIRE", aqua)
-	} else if g.charge == pulseCost {
+	} else if state.charge == pulseCost {
 		bar.text(175, 13, 2, "SHIFT!", gold)
 	}
-	bar.text(368, 13, 2, "P  PAUSE    H  HELP    M  "+soundAction(g.muted), lilac)
+	if state.demo {
+		p.demoBanner(state.muted)
+	} else {
+		bar.text(368, 13, 2, "P  PAUSE    H  HELP    M  "+soundAction(state.muted), lilac)
+	}
+}
+
+func (p pen) demoBanner(muted bool) {
+	p.banner.Clear(ink)
+	p.banner.text(124, 11, 2, "DEMO     M  "+soundAction(muted)+"     ESC  QUIT", lilac)
 }
 
 func (p surface) hudNumbers(g *game) {
