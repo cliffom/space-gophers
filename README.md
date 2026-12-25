@@ -36,9 +36,9 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 ## Turbo Graphics reference baseline
 
-The [`turbo-graphics-v0.22.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) pins Space Gophers to Turbo Graphics v0.22.0. It uses image regions for the animated bugs, pilot and saucer and matches the v0.21.2 reference pixels, including the one-pixel pulse rings and two-pixel panel borders. See the [embedded PNG results](docs/development.md#embedded-png-benchmarks), [v0.22.0 image region results](docs/development.md#image-regions-in-v0220) and [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for rendering times and allocations.
+Use [`turbo-graphics-v0.22.0-embedded-artwork-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) for future upgrades. It includes all six PNGs and matches the reference pixels from [`turbo-graphics-v0.22.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline), which generates the artwork in Go.
 
-Run `make verify-pixels` to check the current checkout. For future upgrades, [compare pixels, timings and allocations against the tag](docs/development.md#turbo-graphics-reference-baseline) in a separate worktree so you can keep working on your branch.
+Run `make verify-pixels` to check the current checkout. The [development guide](docs/development.md#turbo-graphics-reference-baseline) explains how to compare pixels, timings and allocations in a separate worktree. See the [embedded PNG benchmarks](docs/development.md#embedded-png-benchmarks), [image region results](docs/development.md#image-regions-in-v0220) and [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for previous measurements.
 
 ## Make commands
 
@@ -52,7 +52,7 @@ Run `make verify-pixels` to check the current checkout. For future upgrades, [co
 | `make verify-sprites` | Round-trip the artwork through PNG and Turbo Graphics v0.22.0 |
 | `make export-sprites` | Export transparent PNGs and an offline gallery in a new directory |
 | `make preview-sprites SPRITES=directory` | Check edited PNGs and mark changed artwork in the gallery |
-| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with the v0.22.0 baseline |
+| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with the original v0.22.0 renderer |
 | `make bench` | Measure frame time and allocations offscreen |
 | `make bench-input` | Check controls and benchmark [neutral and active input mapping](docs/development.md#input-mapping) |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |
