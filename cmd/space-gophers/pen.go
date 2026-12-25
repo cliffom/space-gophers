@@ -47,7 +47,7 @@ func newPen(screen *graphics.Canvas) pen {
 		help:     newPanel(34, 292),
 		pause:    newPanel(124, 103),
 		gameOver: newPanel(116, 123),
-		ridges:   &mountainCache{art: newArtwork(width, mountainBottom-mountainTop)},
+		ridges:   newMountainCache(),
 		covers:   new([coverCount]shelterCache),
 	}
 	for i := range p.covers {

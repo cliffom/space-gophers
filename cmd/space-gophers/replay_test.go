@@ -84,7 +84,7 @@ func checkReplay(t *testing.T, p pen, readFrame func() *image.RGBA) {
 		g.lives = lives
 		for tick := range exhaustTicks {
 			g.tick = tick
-			p.sky(tick, g.wave)
+			p.sky(tick, g.wave, playfieldSky)
 			p.hud(&g)
 			p.battle(&g)
 			for _, x := range []int{1, 120, width - 2} {

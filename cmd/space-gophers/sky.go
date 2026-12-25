@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"math"
 
 	graphics "github.com/cliffom/turbo-graphics"
@@ -24,8 +25,22 @@ func blend(a, b color, n, d int) color {
 	return part(16) | part(8) | part(0)
 }
 
-func (p pen) skyGradient(l landscape) {
-	for y := 0; y < height; y += 4 {
+// Only use playfieldSky when the opaque score and status bars will follow.
+// A full-screen render can use a wave palette too, so wave alone cannot decide.
+type skyMode int
+
+const (
+	fullSky skyMode = iota
+	playfieldSky
+)
+
+func (p pen) skyGradient(l landscape, mode skyMode) {
+	top, bottom := 0, height
+	if mode == playfieldSky {
+		// Keep the four-row bands aligned with the full-screen gradient.
+		top, bottom = hudHeight, height-hudHeight
+	}
+	for y := top; y < bottom; y += 4 {
 		c := blend(l.sky, l.haze, min(y, 230), 230)
 		if y > 230 {
 			c = blend(l.haze, l.horizon, min(92, y-230), 92)
@@ -34,10 +49,10 @@ func (p pen) skyGradient(l landscape) {
 	}
 }
 
-func (p pen) sky(t, wave int) {
+func (p pen) sky(t, wave int, mode skyMode) {
 	index := max(0, wave-1) % len(landscapes)
 	l := landscapes[index]
-	p.skyGradient(l)
+	p.skyGradient(l, mode)
 
 	// Seeded positions keep the sky stable between frames and replays.
 	seed := uint32(947)
@@ -79,7 +94,7 @@ func (p pen) sky(t, wave int) {
 		x, y := random(width), random(55)+252
 		p.box(x, y, random(41)+3, random(2)+1, blend(l.haze, l.horizon, (y-240)/4, 24))
 	}
-	p.mountains(l, t)
+	p.mountains(l, t, mode)
 }
 
 var (
@@ -165,9 +180,21 @@ const (
 // Copies of a pen share one transparent canvas for both ridges.
 type mountainCache struct {
 	art         artwork
+	playfield   *graphics.Canvas
 	palette     landscape
 	rear, front int
 	ready       bool
+}
+
+func newMountainCache() *mountainCache {
+	art := newArtwork(width, mountainBottom-mountainTop)
+	// The view shares both ridges and their refreshes. Its coordinates are
+	// unscaled and relative to the top of the mountain canvas.
+	visible, err := art.View(image.Rect(0, 0, width, height-hudHeight-mountainTop))
+	if err != nil {
+		panic(err)
+	}
+	return &mountainCache{art: art, playfield: visible}
 }
 
 // update reports whether the ridges needed redrawing.
@@ -184,8 +211,13 @@ func (m *mountainCache) update(l landscape, t int) bool {
 	return true
 }
 
-func (p pen) mountains(l landscape, t int) {
+func (p pen) mountains(l landscape, t int, mode skyMode) {
 	p.ridges.update(l, t)
+	// The status bar covers the entire solid base during gameplay.
+	if mode == playfieldSky {
+		p.DrawCanvas(0, mountainTop*scale, p.ridges.playfield, scale)
+		return
+	}
 	p.DrawCanvas(0, mountainTop*scale, p.ridges.art.Canvas, scale)
 	p.box(0, mountainBottom, width, height-mountainBottom, ink)
 }

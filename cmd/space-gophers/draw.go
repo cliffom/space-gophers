@@ -44,7 +44,7 @@ func (g *game) draw(p pen) {
 }
 
 func (g *game) drawPlayfield(p pen) {
-	p.sky(g.tick, g.wave)
+	p.sky(g.tick, g.wave, playfieldSky)
 	p.battle(g)
 	p.hud(g)
 }

@@ -24,7 +24,7 @@ func (p pen) titleLettering() {
 
 func (p pen) titleScreen(g *game) {
 	t := g.tick
-	p.sky(t, 0)
+	p.sky(t, 0, fullSky)
 	for _, side := range []int{-1, 1} {
 		for i := range 3 {
 			length := 52 - i*10

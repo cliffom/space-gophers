@@ -84,6 +84,63 @@ git worktree remove "$baseline"
 echo "$results"
 ```
 
+### Avoiding HUD overdraw
+
+The [playfield renderer](../cmd/space-gophers/draw.go) always paints opaque score and status bars over the top and bottom 32 logical rows. The [sky renderer](../cmd/space-gophers/sky.go) uses that guarantee in two steps. The title and standalone bug poses still need a full background, so the caller chooses the mode explicitly.
+
+1. **P1** draws gradient bands only from row 32 through 327. Keeping the original row coordinates preserves every color. This skips 16 fills of 960×8 physical pixels and the 960×48 solid base below the ridges.
+2. **P2** draws the top 66 rows of the 480×74 mountain cache. A single `Canvas.View` created with the pen shares the original pixels, so both modes see the same 63 ridge refreshes per 855 ticks. The status bar covers the remaining eight rows.
+
+#### Measuring the savings
+
+The [complete comparison](benchmarks-hud-overdraw.csv) includes the [embedded artwork tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-embedded-artwork-baseline) (`27506a2`), P1 alone and P1 + P2. All three use Turbo Graphics v0.22.0, the same artwork and the same pixel references.
+
+**Gameplay took 12.34 µs less per tick** in the six-round suite. P1 saved 10.06 µs and the smaller mountain draw saved a further 2.27 µs. The table shows medians. Negative changes mean less time. The background measurements overlap with gameplay and should not be added together.
+
+| Work | Tag | P1 | P1 + P2 | Final vs tag | Final vs P1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Gameplay` | 84.75 µs | 74.68 µs | 72.41 µs | -14.56% | -3.04% |
+| `GameplayFixedWave` | 84.25 µs | 74.49 µs | 73.45 µs | -12.82% | -1.40% |
+| `FullWave/Fresh` | 158.68 ms | 140.31 ms | 136.04 ms | -14.27% | -3.04% |
+| `FullWave/Reused` | 159.64 ms | 139.91 ms | 136.63 ms | -14.41% | -2.34% |
+| `Playfield/Gradient` | 44.82 µs | 36.94 µs | 36.37 µs | -18.86% | -1.54% |
+| `Playfield/Mountains` | 15.73 µs | 13.53 µs | 12.03 µs | -23.49% | -11.05% |
+| `Playfield/Sky` | 69.48 µs | 59.51 µs | 57.56 µs | -17.15% | -3.27% |
+
+All seven final comparisons against the tag had p = 0.002. The extra change from P1 to P2 was inconclusive for the fixed-wave tick and gradient (both p = 0.394). The 30, 60 and 120 Hz clock replays with drawing took 13.09–13.24% less time. The update-only runs showed no significant change. These headless measurements exclude window presentation.
+
+**Ten-round repeat.** Gameplay took 13.47% less time, the fixed-wave tick 13.62% less and the warmed wave 13.57% less than the tag (all p < 0.001). P2 alone saved 10.16% on the visible mountains (p < 0.001) and 2.31% on gameplay (p = 0.011) compared with P1. Together the changes cut gameplay mountain time by 22.85% and total background time by 16.60%. We found no significant timing change in the title, HUD, full-screen gradient, planet, shots or full-wave projectile sequence.
+
+**Follow-up.** Two small slowdowns warranted another ten rounds. The full-screen mountain cycle measured +0.53% in the focused repeat (p = 0.043), then less than 0.01% difference in the follow-up (p = 0.631). The saucer measured +0.81% in the full suite (p = 0.041), then +0.66% in the follow-up (p = 0.190). Neither slowdown was statistically significant in the follow-up.
+
+**Allocation cost.** Creating a pen went from 168,045 bytes in 34 allocations to 168,149 bytes in 36 allocations. The extra 104 bytes and two allocations occur once per pen. A fresh first wave still allocated 1,280 bytes in eight allocations. The warmed wave and all three playfield benchmarks stayed at 0 B/op and 0 allocs/op.
+
+**Pixel identity.** All three builds matched the [11 scenes and 2,074 replay frames](#pixel-references) on standalone, offset and nested canvases. A separate check compared 2,586 RGBA hashes per build. For each of the three palettes we held the battle state fixed, varied the tick through one 855-tick scroll cycle, then drew pause, help, wave clear, game over, quit confirmation, demo and the return to the title. Every hash matched the tag. The diagnostic PNGs for `title`, `game-742` and `cases-191` were byte-identical. No reference files changed.
+
+<details>
+<summary>How to repeat the HUD comparison</summary>
+
+Use three independent directories. For the tag, append `BenchmarkPlayfield` and `BenchmarkNewPen` from [components_test.go](../cmd/space-gophers/components_test.go), dropping the extra `, playfieldSky` arguments so those calls use the original renderer. For P1, start with the final code, restore the tag’s `pen.go` and `mountainCache` definition, and remove `newMountainCache` and its `image` import. Draw the full ridge canvas in both modes and fill the base only in `fullSky`. Omit the final-only `TestPlayfieldBackground` in this intermediate copy because P1 still draws eight ridge rows behind the status bar.
+
+We used an Apple M4 Max on AC power, macOS 27.2.1 arm64, Go 1.27.5 and `benchstat` at `331cfee220ce`. With the modules cached, set `GOWORK=off GOPROXY=off GOMAXPROCS=1 CGO_ENABLED=0 GOFLAGS=''`. Compile each copy once with `go test -mod=readonly -c -o "$binary" ./cmd/space-gophers` using an absolute path. Run the tests in each copy’s `cmd/space-gophers` directory and discard a 100 ms warm-up of all benchmarks.
+
+Run the first two commands in that directory for each binary in six rounds. With A = tag, B = P1 and C = P1 + P2, use ABC, CBA, BCA, ACB, CAB, BAC. For the ten-round repeat, cycle through those orders using the last two commands. Save each fixed-length run separately as `GameplayFixedWave`. It reports the average per tick across exactly one first wave.
+
+```sh
+"$binary" -test.run '^$' -test.bench . -test.benchmem -test.benchtime=250ms
+"$binary" -test.run '^$' -test.bench '^BenchmarkGameplay$' -test.benchmem -test.benchtime=1882x
+
+focus='^Benchmark(Playfield|SkyGradient|Planet|Shots|Gameplay|Title|HUD|NewPen)$|^Benchmark(Mountains|FullWave|Projectiles)$/^(Scrolling|Reused|FullWave|FullCycle)$'
+"$binary" -test.run '^$' -test.bench "$focus" -test.benchmem -test.benchtime=250ms
+"$binary" -test.run '^$' -test.bench '^BenchmarkGameplay$' -test.benchmem -test.benchtime=1882x
+```
+
+We also repeated `^BenchmarkSaucer$|^BenchmarkMountains$/^FullCycle$` for ten rounds at 250 ms after a separate 100 ms warm-up. The 54 full-suite measurements, 15 focused measurements and two follow-ups gave 1,482 samples across all builds and rounds.
+
+The CSV reports medians for time, bytes and allocations per operation and all three pairwise timing comparisons. Each CI column gives the larger distance from the median to either end of its 95% interval, rounded to a percentage. P-values are two-sided and unadjusted for multiple comparisons.
+
+</details>
+
 ### Embedded PNG benchmarks
 
 #### Decision to keep embedded artwork
@@ -579,7 +636,7 @@ At startup, [pen.go](../cmd/space-gophers/pen.go) passes the original five-bit r
 
 The [HUD](../cmd/space-gophers/draw.go) pads the score and best score to six digits and the wave to two. Floating scores stay centered without padding. `TextSizeWithStyle` measures each HUD value at 1×. Values that fit at 3× keep their original centers. Longer values align to the right of the available field and shrink to 2× or 1× when needed. [TestHUDNumbers](../cmd/space-gophers/render_test.go) checks digit placement through the largest positive `int`.
 
-[newPen](../cmd/space-gophers/pen.go) creates six reusable views with `Canvas.View`. Each view clips drawing to its own bounds and shares the screen's pixels. The score bar occupies the first 32 logical rows and the status bar occupies the last 32. The demo banner starts at (242, 2) within the status bar, leaving the pulse meter and divider intact. The title screen draws its credit in the same status area without clearing the sky behind it.
+[newPen](../cmd/space-gophers/pen.go) creates six reusable screen views with `Canvas.View`. Each view clips drawing to its own bounds and shares the screen's pixels. The score bar occupies the first 32 logical rows and the status bar occupies the last 32. The demo banner starts at (242, 2) within the status bar, leaving the pulse meter and divider intact. The title screen draws its credit in the same status area without clearing the sky behind it.
 
 The help, pause and game-over panels share a [frame drawing routine](../cmd/space-gophers/draw.go) that reads the view's dimensions. The panels, title screen and wave-clear message use the same `centered` helper to place text halfway across the current drawing surface. To move a panel vertically, change its starting row in `newPen`. [TestPanelRedrawAllocations](../cmd/space-gophers/render_test.go) checks that all three screens redraw without heap allocations, including a six-digit game-over score. The mountain and shelter caches keep separate transparent canvases for drawing at 2× scale.
 
@@ -627,12 +684,16 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 | `BenchmarkShelters/Intact` | Four intact shelters with a warm cache |
 | `BenchmarkShelters/Damaged` | Four shelters with three impacts each and a warm cache |
 | `BenchmarkShelters/DamageSequence` | Draw all four shelters over the full first wave, including cache refreshes |
-| `BenchmarkSkyGradient` | Blend and fill all 90 bands of the first wave’s sky before drawing the stars and scenery |
+| `BenchmarkNewPen` | Set up views and caches on an existing screen, once per pen |
+| `BenchmarkSkyGradient` | Full-screen control that blends and fills all 90 bands using the first wave’s palette |
+| `BenchmarkPlayfield/Gradient` | Blend and fill the 74 bands between the score and status bars |
+| `BenchmarkPlayfield/Mountains` | Advance one tick and draw the visible ridges, including periodic cache refreshes |
+| `BenchmarkPlayfield/Sky` | Advance one tick and draw the entire gameplay background, including stars, planet, moon and mountains |
 | `BenchmarkPlanet` | The first wave’s radius-26 planet with its ring, without the surrounding sky |
 | `BenchmarkTitleLettering` | The two shaded title words, SPACE and GOPHERS |
 | `BenchmarkPilot` | One pilot at a fixed position, advancing the blink and antenna animations by one tick |
 | `BenchmarkMountains/DrawCanvas` | Draw the cached 480×74 mountain canvas once at 2× scale |
-| `BenchmarkMountains/Scrolling` | Advance one tick and draw both ridges, including periodic cache refreshes |
+| `BenchmarkMountains/Scrolling` | Full-screen control that advances one tick and draws both ridges and the base, including periodic cache refreshes |
 | `BenchmarkMountains/Still` | Redraw an unchanged view from a warm cache |
 | `BenchmarkMountains/Refresh` | Advance 19 ticks to force a refresh, then draw the new view |
 | `BenchmarkMountains/FullCycle` | Draw ticks 1 through 855 as one operation, including all 63 refreshes |
@@ -658,7 +719,7 @@ To repeat the migration comparison, run the benchmark at `0fdefc4` for the local
 
 ### Sky gradient
 
-For [Turbo Go #257](https://github.com/cliffom/turbo-go/issues/257), `BenchmarkSkyGradient` calls the same [gradient renderer](../cmd/space-gophers/sky.go) as the game. Each draw covers the 960×720 canvas with 90 calls to `FillRectangle`, each 960×8 physical pixels. The timed loop includes color blending and excludes the other sky layers.
+For [Turbo Go #257](https://github.com/cliffom/turbo-go/issues/257), `BenchmarkSkyGradient` runs the [gradient renderer](../cmd/space-gophers/sky.go) in full-screen mode. Each draw covers the 960×720 canvas with 90 calls to `FillRectangle`, each 960×8 physical pixels. The timed loop includes color blending and excludes the other sky layers. Use `BenchmarkPlayfield/Gradient` to measure the 74 bands left after [avoiding HUD overdraw](#avoiding-hud-overdraw).
 
 ```sh
 go test -run '^$' -bench '^BenchmarkSkyGradient$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
@@ -697,7 +758,7 @@ The earlier v0.2.1 baseline measured 41.12 µs for the planet, 569.72 µs for bo
 
 ### Scrolling mountains
 
-Each screen reuses one transparent 480×74 canvas. The two ridges move every 45 and 19 ticks. A change to either offset or to the palette triggers a redraw of both ridges. Every frame, `DrawCanvas()` places the current ridges over the sky at 2× scale. A rectangle fills the solid area below them.
+Each screen reuses one transparent 480×74 canvas. The two ridges move every 45 and 19 ticks. A change to either offset or to the palette triggers a redraw of both ridges. The title draws the full canvas at 2× scale and fills the solid area below it. Gameplay draws a [480×66 view](#avoiding-hud-overdraw) of the same pixels at 2× scale. Use `BenchmarkPlayfield/Mountains` for gameplay and `BenchmarkMountains` for the original full-screen workloads.
 
 For [Turbo Go #261](https://github.com/cliffom/turbo-go/issues/261), `BenchmarkMountains/DrawCanvas` prepares the first wave’s ridges at tick 0 before timing starts. Each iteration measures only the fully visible 2× draw into a 960×148 region. The `Still` benchmark also checks the cache and fills the solid base.
 
@@ -774,6 +835,7 @@ Both tests run on a standalone canvas, an offset view and a nested view. Every v
 
 - [TestFullReplay](../cmd/space-gophers/replay_test.go) checks [2,074 hashes](../cmd/space-gophers/testdata/replay_hashes.txt) from the original sprite comparison. Frames `game 0` through `game 1881` cover every first-wave tick, starting before the first pilot input. Frames `cases 0` through `cases 191` exercise all four life counts across 48 exhaust ticks, both ship palettes, clipped sprites and overlapping shots. The case index is `lives * 48 + tick`.
 - [TestRenderHashes](../cmd/space-gophers/render_test.go) checks [11 scenes](../cmd/space-gophers/testdata/render_hashes.txt), including menus, gameplay, a second wave and both bug poses at the canvas edges.
+- [TestPlayfieldBackground](../cmd/space-gophers/render_test.go) checks the gradient and ridges before the HUD is drawn. It compares the visible rows with a full render and checks that neither layer writes into the two bars, across all palettes and both ridge scroll boundaries.
 - [TestPilotFrames](../cmd/space-gophers/render_test.go) checks all four pilot poses against RGBA hashes taken from the original Go artwork, then tests the blink and antenna transitions at the center and both edges. Only change the four expected hashes after reviewing an intentional edit.
 - [TestScreenTransitions](../cmd/space-gophers/animation_test.go) reaches the title, help, first wave and muted pause screens with both keyboard and controller input. It compares the resulting pixels with the same scene hashes. Separate checks verify that idle pause and game-over frames retain their pixels and that the demo banner switches between MUTE and UNMUTE.
 - [TestQuitPrompt](../cmd/space-gophers/animation_test.go) injects a close request between ticks, checks that play stays frozen and compares the entire screen before and after cancellation.

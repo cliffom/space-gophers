@@ -185,7 +185,7 @@ func BenchmarkSkyGradient(b *testing.B) {
 	l := landscapes[0]
 	b.ReportAllocs()
 	for b.Loop() {
-		p.skyGradient(l)
+		p.skyGradient(l, fullSky)
 	}
 }
 
@@ -242,12 +242,12 @@ func BenchmarkMountains(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			p := testScreen(b)
-			p.mountains(landscapes[0], 0)
+			p.mountains(landscapes[0], 0, fullSky)
 			tick := 0
 			b.ReportAllocs()
 			for b.Loop() {
 				tick += tc.step
-				p.mountains(landscapes[0], tick)
+				p.mountains(landscapes[0], tick, fullSky)
 			}
 		})
 	}
@@ -259,10 +259,10 @@ func BenchmarkMountains(b *testing.B) {
 		for b.Loop() {
 			// Rewind outside the timer. Otherwise tick 855 to 1 adds a refresh.
 			b.StopTimer()
-			p.mountains(landscapes[0], 0)
+			p.mountains(landscapes[0], 0, fullSky)
 			b.StartTimer()
 			for tick := 1; tick <= mountainCycleTicks; tick++ {
-				p.mountains(landscapes[0], tick)
+				p.mountains(landscapes[0], tick, fullSky)
 			}
 		}
 	})
@@ -316,5 +316,48 @@ func BenchmarkPrepareArtwork(b *testing.B) {
 		makeBugSheet()
 		makeShips()
 		makeTitleWords()
+	}
+}
+
+// Keep the original full-screen controls above. These measure the same
+// operations as drawPlayfield, before the opaque HUD covers the margins.
+func BenchmarkPlayfield(b *testing.B) {
+	b.Run("Gradient", func(b *testing.B) {
+		p := testScreen(b)
+		l := landscapes[0]
+		b.ReportAllocs()
+		for b.Loop() {
+			p.skyGradient(l, playfieldSky)
+		}
+	})
+	b.Run("Mountains", func(b *testing.B) {
+		p := testScreen(b)
+		l := landscapes[0]
+		p.mountains(l, 0, playfieldSky)
+		tick := 0
+		b.ReportAllocs()
+		for b.Loop() {
+			tick++
+			p.mountains(l, tick, playfieldSky)
+		}
+	})
+	b.Run("Sky", func(b *testing.B) {
+		p := testScreen(b)
+		p.sky(0, 1, playfieldSky)
+		tick := 0
+		b.ReportAllocs()
+		for b.Loop() {
+			tick++
+			p.sky(tick, 1, playfieldSky)
+		}
+	})
+}
+
+// Measure view and cache setup separately from frame rendering.
+func BenchmarkNewPen(b *testing.B) {
+	screen := testScreen(b).Canvas
+	b.ReportAllocs()
+	for b.Loop() {
+		newPen(screen)
 	}
 }

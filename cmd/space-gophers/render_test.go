@@ -152,7 +152,7 @@ func checkRenderHashes(t *testing.T, p pen, readFrame func() *image.RGBA) {
 	check("game-over")
 	// Exercise both poses on all four edges, outside normal fleet bounds.
 	for step := range 2 {
-		p.sky(0, 1)
+		p.sky(0, 1, fullSky)
 		for kind := range rows {
 			x, y := 60+kind*90, 75+kind*40
 			p.bug(1, y, kind, step)
@@ -385,6 +385,32 @@ func TestPanelRedrawAllocations(t *testing.T) {
 	}
 }
 
+// Check the two optimized layers before the HUD can hide unwanted writes.
+// Stars and other decorations still follow the full-screen drawing path.
+func TestPlayfieldBackground(t *testing.T) {
+	p := testScreen(t)
+	got, want := newFrame(), newFrame()
+	const guard = 0x123456
+	for palette, l := range landscapes {
+		for _, tick := range []int{0, 18, 19, 44, 45, mountainCycleTicks, 0} {
+			p.Clear(guard)
+			p.skyGradient(l, playfieldSky)
+			p.mountains(l, tick, playfieldSky)
+			p.ReadPixels(got.Pix)
+
+			// Reuse the same cached ridges for a full render, then mask the bars.
+			p.skyGradient(l, fullSky)
+			p.mountains(l, tick, fullSky)
+			p.scores.Clear(guard)
+			p.status.Clear(guard)
+			p.ReadPixels(want.Pix)
+			if !bytes.Equal(got.Pix, want.Pix) {
+				t.Fatalf("palette %d tick %d: playfield differs from masked full background", palette, tick)
+			}
+		}
+	}
+}
+
 func TestMountainCache(t *testing.T) {
 	p := testScreen(t)
 	for _, tc := range []struct {
@@ -423,17 +449,19 @@ func TestMountainScrollCycle(t *testing.T) {
 
 func TestMountainScrollAllocations(t *testing.T) {
 	p := testScreen(t)
-	p.mountains(landscapes[0], 0)
-	// Keep scrolling after AllocsPerRun's warmup to avoid a rewind refresh.
-	tick := 0
-	allocs := testing.AllocsPerRun(1, func() {
-		for range mountainCycleTicks {
-			tick++
-			p.mountains(landscapes[0], tick)
+	for _, mode := range []skyMode{fullSky, playfieldSky} {
+		p.mountains(landscapes[0], 0, mode)
+		// Keep scrolling after AllocsPerRun's warmup to avoid a rewind refresh.
+		tick := 0
+		allocs := testing.AllocsPerRun(1, func() {
+			for range mountainCycleTicks {
+				tick++
+				p.mountains(landscapes[0], tick, mode)
+			}
+		})
+		if allocs != 0 {
+			t.Fatalf("sky mode %d: got %g allocations in %d mountain ticks, want zero", mode, allocs, mountainCycleTicks)
 		}
-	})
-	if allocs != 0 {
-		t.Fatalf("got %g allocations in %d mountain ticks, want zero", allocs, mountainCycleTicks)
 	}
 }
 
@@ -441,7 +469,7 @@ func TestMountainScrollAllocations(t *testing.T) {
 // and scenery. Each iteration draws all 36 bugs, including their appendages.
 func BenchmarkSwarm(b *testing.B) {
 	p := testScreen(b)
-	p.sky(0, 1)
+	p.sky(0, 1, fullSky)
 	f := formation{x: 84, y: 80}
 	b.ReportAllocs()
 	for b.Loop() {
