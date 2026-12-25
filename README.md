@@ -36,7 +36,7 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 ## Turbo Graphics reference baseline
 
-The current checkout uses Turbo Graphics v0.22.0. The [`turbo-graphics-v0.21.2-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) pins the game to Turbo Graphics v0.21.2. It preserves the v0.21.0 artwork, one-pixel pulse rings and two-pixel panel borders. See the [v0.22.0 image region results](docs/development.md#image-regions-in-v0220) and the [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for rendering times and allocations.
+The [`turbo-graphics-v0.22.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) pins Space Gophers to Turbo Graphics v0.22.0. It uses image regions for the animated bugs, pilot and saucer and matches the v0.21.2 reference pixels, including the one-pixel pulse rings and two-pixel panel borders. See the [v0.22.0 image region results](docs/development.md#image-regions-in-v0220) and the [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for rendering times and allocations.
 
 Run `make verify-pixels` to check the current checkout. For future upgrades, [compare pixels, timings and allocations against the tag](docs/development.md#turbo-graphics-reference-baseline) in a separate worktree so you can keep working on your branch.
 
@@ -52,7 +52,7 @@ Run `make verify-pixels` to check the current checkout. For future upgrades, [co
 | `make verify-sprites` | Round-trip the artwork through PNG and Turbo Graphics v0.22.0 |
 | `make export-sprites` | Export transparent PNGs and an offline gallery in a new directory |
 | `make preview-sprites SPRITES=directory` | Check edited PNGs and mark changed artwork in the gallery |
-| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with v0.21.2 |
+| `make diagnose-pixels FRAME=game-742` | [Compare a scene or replay frame](docs/development.md#diagnosing-a-pixel-difference) with the v0.21.2 renderer |
 | `make bench` | Measure frame time and allocations offscreen |
 | `make bench-input` | Check controls and benchmark [neutral and active input mapping](docs/development.md#input-mapping) |
 | `make bench-clock` | Check [simulation timing](docs/development.md#simulation-clock) and benchmark three seconds of play at 30, 60 and 120 Hz |

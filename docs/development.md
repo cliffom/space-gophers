@@ -24,29 +24,29 @@ The gameplay benchmark measures one simulation tick and a full redraw, cycling t
 
 ### Turbo Graphics reference baseline
 
-The [`turbo-graphics-v0.21.2-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) preserves the game code, [reference pixels](#pixel-references) and dependencies used with [Turbo Graphics v0.21.2](https://github.com/cliffom/turbo-graphics/releases/tag/v0.21.2). Measure both builds on the same machine with the same Go toolchain.
+The [`turbo-graphics-v0.22.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) at `b5f3608` preserves the game code, [reference pixels](#pixel-references) and dependencies used with [Turbo Graphics v0.22.0](https://github.com/cliffom/turbo-graphics/releases/tag/v0.22.0). Measure both builds on the same machine with the same Go toolchain.
 
-From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.21.2-baseline`. Run the following examples in the same shell.
+From the Space Gophers root, create a detached worktree. If the tag is missing locally, fetch it first with `git fetch origin tag turbo-graphics-v0.22.0-baseline`. Run the following examples in the same shell.
 
 ```sh
-tag=turbo-graphics-v0.21.2-baseline
+tag=turbo-graphics-v0.22.0-baseline
 results=$(mktemp -d)
 baseline="$results/baseline"
 git worktree add --detach "$baseline" "$tag"
 GOWORK=off make -C "$baseline" verify-pixels
 ```
 
-The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks also verify that surrounding pixels stay untouched. See the [three-way baseline comparison](#three-way-baseline-comparison) for the measured changes in rendering time and allocations.
+The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks verify that surrounding pixels stay untouched. The suite also checks 59 [PNG round trips](#artwork-gallery). The [v0.22.0 comparison](#image-regions-in-v0220) separates the effects of the library upgrade from the game changes.
 
 #### Compare a Turbo Graphics upgrade
 
-Run the [comparison script](#checking-a-turbo-graphics-upgrade) from the tagged worktree to hold the game code and hashes fixed. It uses the version in that worktree's `go.mod` as the baseline. Start with a one-round control that uses v0.21.2 on both sides.
+Run the [comparison script](#checking-a-turbo-graphics-upgrade) from the tagged worktree to hold the game code and hashes fixed. It uses the version in that worktree's `go.mod` as the baseline. Start with a one-round control that uses v0.22.0 on both sides.
 
 ```sh
-make -C "$baseline" compare-graphics GRAPHICS=v0.21.2 ROUNDS=1
+make -C "$baseline" compare-graphics GRAPHICS=v0.22.0 ROUNDS=1
 ```
 
-For a release comparison, replace `v0.21.2` with the candidate **library version** and omit `ROUNDS=1` for six alternating pairs. For a sibling Turbo Graphics checkout, pass an absolute path because `make -C` changes directories.
+For a release comparison, replace `v0.22.0` with the candidate **library version** and omit `ROUNDS=1` for six alternating pairs. For a sibling Turbo Graphics checkout, pass an absolute path because `make -C` changes directories.
 
 ```sh
 make -C "$baseline" compare-graphics GRAPHICS="$PWD/../turbo-graphics"
@@ -56,7 +56,7 @@ Both builds must match the tagged pixels before timing starts. In the printed re
 
 #### Compare changes to Space Gophers
 
-If the renderer or game code also changed, run each checkout with its own dependencies. Check both [pixel reference files](#pixel-references) against the v0.21.2 tag. Review any intentional visual changes before comparing timings.
+If the renderer or game code also changed, run each checkout with its own dependencies. Check both [pixel reference files](#pixel-references) against the v0.22.0 tag. Review any intentional visual changes before comparing timings.
 
 ```sh
 git diff --exit-code "$tag" -- cmd/space-gophers/testdata
@@ -81,7 +81,7 @@ echo "$results"
 
 ### Image regions in v0.22.0
 
-We compared the [v0.21.2 tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) (**base**), the same source with only `go.mod` and `go.sum` updated to v0.22.0 (**pin**), and the same upgrade with the new [bug and saucer](../cmd/space-gophers/sprites.go), [pilot](../cmd/space-gophers/title.go) and [sheet](../cmd/space-gophers/pen.go) code (**regions**). Comparing the last two isolates the game changes. Gallery generation, PNG import and pixel checks run outside the timed loops.
+We compared the [v0.21.2 tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) (**base**), the same source with only `go.mod` and `go.sum` updated to v0.22.0 (**pin**), and the [v0.22.0 tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) with the new [bug and saucer](../cmd/space-gophers/sprites.go), [pilot](../cmd/space-gophers/title.go) and [sheet](../cmd/space-gophers/pen.go) code (**regions**). Comparing the last two isolates the game changes. Gallery generation, PNG import and pixel checks run outside the timed loops.
 
 **Pixel identity.** All three builds matched the unchanged 11 scenes and 2,074 replay frames on standalone, offset and nested canvases. We also compared 108 full-frame hashes from isolated poses at the center and both horizontal edges. These covered both steps for every bug, pilot blink and antenna transitions, and the saucer light cycle. All matched. The [artwork gallery](#artwork-gallery) separately verifies 59 PNG round trips through the new v0.22.0 importer.
 
@@ -102,7 +102,7 @@ We compared the [v0.21.2 tag](https://github.com/cliffom/space-gophers/tree/turb
 
 **Construction.** Preparing the bugs, pilot and saucer once each allocated 66,664 fewer bytes and made 10 fewer allocations in total. The four whole bugs saved 192 bytes and eight allocations. Painting directly into frame views saved 57,376 bytes and two allocations for the pilot and 9,096 bytes for the saucer. The sheets retain the same pixel payload. The built-in sprite benchmark already includes the bugs, so its savings count only once.
 
-**Drawing.** Gameplay, a warmed wave and the title showed no clear timing change and stayed at 0 B/op and 0 allocs/op. The 36-bug swarm took 1.89% longer than the tag in the six-round suite. In the repeat, the difference was 68.5 ns against the tag and 45 ns against the pin (p = 0.029 for the latter). We kept the four whole sprites for simpler artwork and cheaper setup. The extra work was too small to detect in gameplay. The full suite also showed a 2.26% increase for intact shelters against the tag. The pin alone measured 3.14% higher, and the difference between the two v0.22.0 builds was inconclusive.
+**Drawing.** Gameplay, a warmed wave and the title showed no clear timing change and stayed at 0 B/op and 0 allocs/op. The 36-bug swarm took 1.89% longer than v0.21.2 in the six-round suite. In the repeat, the difference was 68.5 ns against v0.21.2 and 45 ns against the pin (p = 0.029 for the latter). We kept the four whole sprites for simpler artwork and cheaper setup. The extra work was too small to detect in gameplay. The full suite also showed a 2.26% increase for intact shelters against v0.21.2. The pin alone measured 3.14% higher, and the difference between the two v0.22.0 builds was inconclusive.
 
 The [complete results](benchmarks-v0.22.0.csv) include all three pairwise differences, two-sided p-values, median bytes and allocations per operation. Each CI column gives the larger distance from the median to either end of the 95% interval as a rounded percentage. Negative changes mean less time.
 
@@ -484,7 +484,7 @@ Each shelter has a transparent 48×24 canvas. The four canvases hold 18 KiB of p
 
 ### Checking a Turbo Graphics upgrade
 
-For a fixed comparison, use the [v0.21.2 reference baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
+For a fixed comparison, use the [v0.22.0 reference baseline](#turbo-graphics-reference-baseline). The commands below use the current checkout.
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
@@ -627,7 +627,9 @@ To try a change, edit a PNG in the exported directory and run `make preview-spri
 
 ### Diagnosing a pixel difference
 
-From the repository root, use the local `turbo-graphics-v0.21.2-baseline` tag and the first failing scene or replay label. The number is the zero-based index in the reference file.
+The diagnostic script renders its expected frame from `turbo-graphics-v0.21.2-baseline`. That tag and the [v0.22.0 reference baseline](#turbo-graphics-reference-baseline) have identical scene and replay hashes. If the older tag is missing locally, run `git fetch origin tag turbo-graphics-v0.21.2-baseline`.
+
+From the repository root, pass the first failing scene or replay label. Replay numbers are zero-based within each sequence.
 
 ```sh
 make diagnose-pixels FRAME=paused
