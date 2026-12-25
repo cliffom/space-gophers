@@ -36,7 +36,7 @@ git worktree add --detach "$baseline" "$tag"
 GOWORK=off make -C "$baseline" verify-pixels
 ```
 
-The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks verify that surrounding pixels stay untouched. The suite also checks 59 [PNG round trips](#artwork-gallery). The [v0.22.0 comparison](#image-regions-in-v0220) separates the effects of the library upgrade from the game changes.
+The baseline checks 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. The view checks verify that surrounding pixels stay untouched. The tagged suite checks 59 [PNG round trips](#artwork-gallery). The [embedded PNG comparison](#embedded-png-benchmarks) uses this tag as its control. The [v0.22.0 comparison](#image-regions-in-v0220) separates the effects of the library upgrade from the game changes.
 
 #### Compare a Turbo Graphics upgrade
 
@@ -79,11 +79,113 @@ git worktree remove "$baseline"
 echo "$results"
 ```
 
+### Embedded PNG benchmarks
+
+#### Decision to keep embedded artwork
+
+**We accept the measured costs and will keep the [six embedded PNGs](#embedded-artwork).** Artists can edit the pilot, saucer, title words, ships and bugs directly in a pixel editor. Each design has one source, so an artwork change no longer requires translating pixels into Go drawing instructions. Go still handles the animation timing, palette-driven scenery and damage effects. The game remains a single executable.
+
+Preparing the artwork once costs about 0.63 ms more and allocates an additional 729 KiB across 247 allocations, including temporary decoding buffers. The executable grew by about 153 KiB. These costs are small enough for the desktop game that we will defer optimizing PNG loading.
+
+We also accept the [small increases in shot, planet and mountain drawing times](#other-drawing-measurements). All reference pixels matched, warmed gameplay stayed allocation-free and we found no statistically significant change in gameplay, full-wave or title timing at the 0.05 level. Keep these benchmarks in future comparisons. Revisit the decision if loading becomes noticeable, warmed drawing starts allocating or the slowdowns affect frame times.
+
+PNG changes are harder to merge and review in Git. Use the [gallery](#artwork-gallery) to review the artwork and [pixel diagnostics](#diagnosing-a-pixel-difference) to check how a change looks in the game. The tagged baseline preserves the original Go drawing routines.
+
+#### Comparison setup
+
+We measured the same game with Turbo Graphics v0.22.0 in three configurations. The [tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) (`b5f3608`) generates the artwork in Go. **P1** embeds the pilot and saucer. **P1 + P2** also embeds the two title words, both ship hulls and all four bug designs. The [six PNGs](#embedded-artwork) replace those drawing routines. The simulation, scene references and dependency versions stayed fixed.
+
+The following tables show ten-round medians. Positive percentages mean more time. The last two columns compare the final build with the tag.
+
+#### Drawing
+
+| Work | v0.22.0 tag | P1 | P1 + P2 | Final vs tag | p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Gameplay` | 86.17 µs | 86.54 µs | 86.71 µs | +0.62% | 0.123 |
+| `FullWave/Reused` | 161.90 ms | 162.47 ms | 162.93 ms | +0.64% | 0.315 |
+| `Title` | 115.45 µs | 116.55 µs | 116.32 µs | +0.75% | 0.315 |
+| `Swarm` | 8.21 µs | 8.30 µs | 8.24 µs | +0.37% | 0.247 |
+| `Ship` | 338.65 ns | 337.05 ns | 336.25 ns | -0.71% | 0.239 |
+| `Pilot` | 4.42 µs | 4.46 µs | 4.43 µs | +0.36% | 0.118 |
+| `Saucer` | 804.75 ns | 801.45 ns | 805.30 ns | +0.07% | 0.644 |
+| `TitleLettering` | 14.81 µs | 14.80 µs | 14.78 µs | -0.19% | 0.529 |
+
+All rows above stayed at 0 B/op and 0 allocs/op. Gameplay took an additional 0.53 µs per tick in the repeat. The six-round suite measured +0.45% per tick (p = 0.132), while the fixed 1,882-tick run measured −0.14% (p = 1.000). A fresh wave still allocated 1,280 bytes in eight allocations in each build.
+
+#### Other drawing measurements
+
+The initial six rounds measured +2.79% for the planet, +1.20% for scrolling mountains and +1.63% for three shots. The separate ten-round repeat below still showed small increases. The median differences were 30.5 ns for the planet, 212 ns per scrolling tick and 0.7 ns for the three shots. The full mountain cycle spans 855 ticks, so its extra 0.24 ms averages 0.28 µs per tick. These tests overlap and their costs do not add together.
+
+| Work | v0.22.0 tag | P1 | P1 + P2 | Final vs tag | p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Shots` | 118.35 ns | 118.85 ns | 119.05 ns | +0.59% | 0.045 |
+| `Text` | 332.25 ns | 336.40 ns | 334.45 ns | +0.66% | 0.105 |
+| `Planet` | 1.55 µs | 1.55 µs | 1.58 µs | +1.97% | 0.003 |
+| `Mountains/DrawCanvas` | 9.96 µs | 10.00 µs | 10.07 µs | +1.18% | 0.043 |
+| `Mountains/Scrolling` | 15.77 µs | 16.02 µs | 15.99 µs | +1.34% | 0.029 |
+| `Mountains/Still` | 12.15 µs | 12.27 µs | 12.28 µs | +1.11% | 0.043 |
+| `Mountains/Refresh` | 55.89 µs | 55.92 µs | 55.96 µs | +0.12% | 0.912 |
+| `Mountains/FullCycle` | 13.16 ms | 13.36 ms | 13.40 ms | +1.81% | 0.035 |
+
+All eight workloads remained allocation-free. Their drawing code is unchanged, and these measurements cannot identify the cause. Text and mountain refresh timings were inconclusive in the repeat. The smaller timing changes merit tracking alongside gameplay in future comparisons.
+
+#### Artwork preparation
+
+| Work | v0.22.0 tag | P1 | P1 + P2 | Final vs tag | p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `PrepareArtwork` | 419.42 µs | 889.29 µs | 1,050.32 µs | +150.42% | <0.001 |
+| `PreparePilot` | 144.08 µs | 539.23 µs | 541.60 µs | +275.90% | <0.001 |
+| `PrepareSaucer` | 5.84 µs | 61.15 µs | 61.33 µs | +951.11% | <0.001 |
+| `MakeBugSprites` | 1.74 µs | 1.76 µs | 14.30 µs | +723.21% | <0.001 |
+| `MakeBuiltinSprites` | 10.04 µs | 10.11 µs | 37.65 µs | +274.82% | <0.001 |
+
+`PrepareArtwork` measures all migrated artwork together. The tag took 419 µs. Embedding the pilot and saucer added 470 µs, then the two words, ships and bugs added another 161 µs. Decoding happens once before opening the window. These measurements exclude the rest of application startup. The component rows overlap with the combined benchmark.
+
+| Per preparation | v0.22.0 tag | P1 | P1 + P2 |
+| --- | ---: | ---: | ---: |
+| Bytes allocated, rounded | 593,614 | 962,145 | 1,340,170 |
+| Allocations | 46 | 169 | 293 |
+
+The final build allocated about 729 KiB more across 247 additional allocations. These totals include temporary decoding buffers. The decoded frames have the same dimensions and pixel payload as before. The benchmark does not measure peak or retained memory.
+
+**Pixel checks.** All three builds matched all 2,074 replay frames and 11 scenes on standalone, offset and nested canvases. No reference files changed. We compared 108 additional RGBA hashes per build by drawing 21 pilot ticks, seven saucer ticks and both steps of all four bugs at the center and each horizontal edge. All matched. All 59 PNGs in the tagged gallery were byte-identical across the builds. We stacked the four original bug images and two hulls vertically without scaling to produce the two additional sheets. [Turbo Go also built and ran the demo](#embedded-artwork).
+
+**Distribution.** The six source files total 15,089 bytes. With `go build -trimpath -buildvcs=false` and the settings below, executable sizes were 13,430,722 bytes (tag), 13,588,130 bytes (P1) and 13,587,650 bytes (P1 + P2). The final increase was 156,928 bytes. The production executable now includes PNG decoding. The game needs no separate image files.
+
+<details>
+<summary>How to repeat the comparison</summary>
+
+Use three independent source directories. Keep the module files and reference hashes identical. The intermediate P1 build uses the new loader and just `pilot.png` and `saucer.png`. Start from the tag, replace the pilot and saucer constructors with their embedded versions and remove the old pilot painter. Keep the tag's `wordSprite`, `makeBugSprites` and `makeShips` implementations. Use the updated pilot tests and move the tagged gallery's `importSprite` helper into the loader.
+
+The [combined preparation benchmark](../cmd/space-gophers/components_test.go) runs all five constructors once per iteration. In the tag and P1 harnesses, replace `makeBugSheet()` with `makeBugSprites()` and `makeTitleWords()` with the two `wordSprite` calls from the [original title code](https://github.com/cliffom/space-gophers/blob/turbo-graphics-v0.22.0-baseline/cmd/space-gophers/title.go). The other 48 timed benchmarks already existed. The order of benchmark declarations can differ between binaries.
+
+We used an Apple M4 Max on AC power, macOS 27.2.1 arm64, Go 1.27.5 and `benchstat` at `331cfee220ce`. Set `GOWORK=off GOPROXY=off GOMAXPROCS=1 CGO_ENABLED=0 GOFLAGS=''` with the dependencies cached. Compile once in each copy with `go test -mod=readonly -c -o "$binary" ./cmd/space-gophers` using an absolute output path. From each copy's `cmd/space-gophers` directory, run its binary to verify the tests and discard a 100 ms warm-up of every benchmark.
+
+Run the following pair for each binary in each round. The order was ABC, CBA, BCA, ACB, CAB, BAC with A = tag, B = P1 and C = P1 + P2. The 49 timed cases plus one fixed wave gave 900 samples. Save the fixed-wave samples separately as `GameplayFixedWave` to keep them apart from the timed `Gameplay` samples.
+
+```sh
+"$binary" -test.run '^$' -test.bench . -test.benchmem -test.benchtime=250ms
+"$binary" -test.run '^$' -test.bench '^BenchmarkGameplay$' -test.benchmem -test.benchtime=1882x
+```
+
+For the separate ten-round repeat, cycle through the same orders. This adds 390 samples across 13 benchmarks.
+
+```sh
+focus='^Benchmark(PrepareArtwork|TitleLettering|Ship|PreparePilot|PrepareSaucer|MakeBuiltinSprites|MakeBugSprites|Swarm|Pilot|Saucer|Title|Gameplay)$|^BenchmarkFullWave$/^Reused$'
+"$binary" -test.run '^$' -test.bench "$focus" -test.benchmem -test.benchtime=250ms
+```
+
+After the first suite showed small changes outside the migrated drawing paths, we repeated eight drawing workloads in a separate series. Use the same ten-round procedure with `focus='^Benchmark(Shots|Text|Planet|Mountains)$'` and a fresh 100 ms warm-up. These 240 samples bring the total to 1,530 across all three series.
+
+The [complete results](benchmarks-embedded-artwork.csv) report medians for time, bytes and allocations per operation, plus all three timing comparisons. CI columns show the larger distance from the median to either end of its 95% interval, rounded to a percentage. P-values are two-sided and unadjusted for multiple comparisons. Treat isolated small differences in the full suite as leads for a repeat test.
+
+</details>
+
 ### Image regions in v0.22.0
 
-We compared the [v0.21.2 tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) (**base**), the same source with only `go.mod` and `go.sum` updated to v0.22.0 (**pin**), and the [v0.22.0 tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) with the new [bug and saucer](../cmd/space-gophers/sprites.go), [pilot](../cmd/space-gophers/title.go) and [sheet](../cmd/space-gophers/pen.go) code (**regions**). Comparing the last two isolates the game changes. Gallery generation, PNG import and pixel checks run outside the timed loops.
+We compared the [v0.21.2 tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.21.2-baseline) (**base**), the same source with only `go.mod` and `go.sum` updated to v0.22.0 (**pin**), and the [v0.22.0 tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) with the new [bug and saucer](https://github.com/cliffom/space-gophers/blob/turbo-graphics-v0.22.0-baseline/cmd/space-gophers/sprites.go), [pilot](https://github.com/cliffom/space-gophers/blob/turbo-graphics-v0.22.0-baseline/cmd/space-gophers/title.go) and [sheet](https://github.com/cliffom/space-gophers/blob/turbo-graphics-v0.22.0-baseline/cmd/space-gophers/pen.go) code (**regions**). Comparing the last two isolates the game changes. Gallery generation, PNG import and pixel checks run outside the timed loops.
 
-**Pixel identity.** All three builds matched the unchanged 11 scenes and 2,074 replay frames on standalone, offset and nested canvases. We also compared 108 full-frame hashes from isolated poses at the center and both horizontal edges. These covered both steps for every bug, pilot blink and antenna transitions, and the saucer light cycle. All matched. The [artwork gallery](#artwork-gallery) separately verifies 59 PNG round trips through the new v0.22.0 importer.
+**Pixel identity.** All three builds matched the unchanged 11 scenes and 2,074 replay frames on standalone, offset and nested canvases. We also compared 108 full-frame hashes from isolated poses at the center and both horizontal edges. These covered both steps for every bug, pilot blink and antenna transitions, and the saucer light cycle. All matched. The tagged [artwork gallery](#artwork-gallery) separately verified 59 PNG round trips through the new v0.22.0 importer.
 
 **Ten-round medians.** An asterisk marks a timing difference with p ≥ 0.05. Percentages use unrounded medians.
 
@@ -455,9 +557,9 @@ go test -run '^TestProjectileSequence$' -bench '^Benchmark(Shots|Projectiles)$' 
 
 ### Drawing the swarm
 
-Each bug uses one 13×9 sprite. `MustNewSprite` resolves its colors at startup. `DrawSpriteRegion` draws the top eight rows as the body and the last row as the feet. The feet move one logical pixel to either side, half the width of an artwork cell. Drawing them separately preserves both poses with the same artwork. The side appendages still use rectangles.
+The four bugs share a 13×36 sprite. Each 13×9 region contains one design. `DrawSpriteRegion` draws the top eight rows of that region as the body and the last row as the feet. The feet move one logical pixel to either side, half the width of an artwork cell. Drawing them separately preserves both poses with the same artwork. The side appendages still use rectangles.
 
-`BenchmarkSwarm` draws 36 bugs, alternating poses over a fixed sky. `BenchmarkMakeBugSprites` measures the one-time preparation of all four sprites. The historical v0.2.0 renderer split them into eight separate sprites. Four paired runs on an Apple M4 Max with Go 1.27.5 gave these median times, alternating which version ran first and using `-benchtime=750ms`.
+`BenchmarkSwarm` draws 36 bugs, alternating poses over a fixed sky. `BenchmarkMakeBugSprites` measures decoding and preparing the whole sheet once. The historical v0.2.0 renderer split them into eight separate sprites. Four paired runs on an Apple M4 Max with Go 1.27.5 gave these median times, alternating which version ran first and using `-benchtime=750ms`.
 
 | Work per iteration | v0.1.2 cell drawing | v0.2.0 sprites |
 | --- | ---: | ---: |
@@ -488,7 +590,7 @@ For a fixed comparison, use the [v0.22.0 reference baseline](#turbo-graphics-ref
 
 Run `make verify-pixels` for an uncached pixel check or `make bench-components` for the component benchmarks. Both use the current game code and run without a window. The full replay also runs under `go test ./...`. Use `go test -short ./...` to skip it while keeping the 11 scene checks.
 
-To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. Both versions must support `NewBitmapFace` (v0.21.0 or later). For v0.17.0 through v0.20.0, run the comparison from [`turbo-graphics-v0.17.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline). For older releases, build the corresponding game revision separately, such as `4eb7ea1` for v0.16.0, `6e1167c` for v0.11.2, `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
+To compare two builds, leave the baseline version pinned in `go.mod`. Pass a release version or the directory containing the candidate graphics module to `make compare-graphics`. The embedded artwork requires `graphics.NewFromImage` (v0.22.0 or later). To compare v0.21.x with v0.22.0, run the script from the [v0.22.0 baseline worktree](#turbo-graphics-reference-baseline), which generates the artwork in Go and only uses the importer in its separate gallery tests. For v0.17.0 through v0.20.0, run the comparison from [`turbo-graphics-v0.17.0-baseline`](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.17.0-baseline). For older releases, build the corresponding game revision separately, such as `4eb7ea1` for v0.16.0, `6e1167c` for v0.11.2, `aee2774` for v0.10.0 or `c48508c` for v0.9.2. These commands run a same-version control using the current pin and compare a local development checkout.
 
 ```sh
 make compare-graphics GRAPHICS="$(GOWORK=off go list -m -f '{{.Version}}' github.com/cliffom/turbo-graphics)" ROUNDS=1
@@ -503,10 +605,11 @@ Each run gets its own directory under `benchmark-results/`. It contains `version
 
 | Component benchmark | One measured operation |
 | --- | --- |
-| `BenchmarkMakeBuiltinSprites` | Construct the bitmap face and 23 sprites made from rows and palettes |
-| `BenchmarkMakeBugSprites` | Build the four whole bug sprites |
-| `BenchmarkPreparePilot` | Paint the four pilot frames on one sheet |
-| `BenchmarkPrepareSaucer` | Paint the three saucer light patterns on one sheet |
+| `BenchmarkMakeBuiltinSprites` | Build the font, bug sheet, ships, hearts, projectiles and shelter bricks |
+| `BenchmarkMakeBugSprites` | Decode the four bugs into one sprite |
+| `BenchmarkPreparePilot` | Decode the pilot sheet and create four frame views |
+| `BenchmarkPrepareSaucer` | Decode the saucer sheet and create three frame views |
+| `BenchmarkPrepareArtwork` | Prepare all six embedded PNGs, including the two title words |
 | `BenchmarkMakeFonts` | Build the 5×7 bitmap face from the original masks |
 | `BenchmarkShip` | One ship and its exhaust, alternating normal and charged palettes every 48 ticks |
 | `BenchmarkHearts` | Three life icons, two full and one empty |
@@ -535,7 +638,7 @@ The [component benchmarks](../cmd/space-gophers/components_test.go) use the same
 
 ### Built-in sprite construction
 
-The original [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247) benchmark built 328 sprites, including 301 glyphs (43 characters in seven colors). The current `BenchmarkMakeBuiltinSprites` builds one bitmap face and uses `graphics.MustNewSprite()` for 12 shelter bricks, four bugs, three projectiles, two ships and two hearts. Timing includes font construction and palette preparation. It excludes the other procedural artwork and drawing to the game screen.
+The original [Turbo Go #247](https://github.com/cliffom/turbo-go/issues/247) benchmark built 328 sprites, including 301 glyphs (43 characters in seven colors). Today `BenchmarkMakeBuiltinSprites` prepares the bitmap face, loads the bug and ship sheets, and uses `graphics.MustNewSprite()` for 12 shelter bricks, three projectiles and two hearts. Both this benchmark and `BenchmarkPrepareArtwork` include the bug and ship sheets. Avoid adding their results together.
 
 ```sh
 go test -run '^$' -bench '^BenchmarkMakeBuiltinSprites$' -benchmem -benchtime=450ms -count=6 ./cmd/space-gophers
@@ -563,8 +666,8 @@ The Turbo Graphics v0.4.0 baseline on an Apple M4 Max with Go 1.27.5 was **94.52
 The [artwork helper](../cmd/space-gophers/pen.go) starts with a transparent canvas. Each call to `Canvas.Sprite()` saves an independent copy. Most artwork uses logical coordinates and draws at 2×. The moving sky shows through the rings and letter openings.
 
 - [Planet](../cmd/space-gophers/sky.go) draws the rear arc, globe and front arc once for the title and once per gameplay palette.
-- [Title lettering](../cmd/space-gophers/title.go) applies four shading passes to each word. The canvas dimensions include the slant, outline and shadow.
-- The pilot uses a 125×444 sheet with four 125×111 views. In order, they show open eyes with the light off and on, then closed eyes with the light off and on. The saucer uses three 64×36 views on a 64×108 sheet. Both sheets are painted once. `DrawCanvas` reads a prebuilt frame view at 2× for the pilot and 1× for the saucer. Keeping each frame the full sheet width preserves packed rows and avoids individual snapshot copies.
+- The [title words](../cmd/space-gophers/title.go) preserve the original four shading passes, slant, outline and shadow in two PNGs.
+- The pilot and saucer use [embedded sheets](#embedded-artwork). `DrawCanvas` reads a prebuilt frame view at 2× for the pilot and 1× for the saucer. Keeping each frame the full sheet width preserves packed rows and avoids individual snapshot copies.
 
 The four planets, two words and pilot sheet retain 487,528 bytes of pixel data. Four moons and the saucer sheet add another 71,344 bytes. The moons and saucer use physical pixels and draw at 1× to preserve the exact curves of the circles and ellipses.
 
@@ -617,15 +720,32 @@ The following medians come from six rounds on an Apple M4 Max with Go 1.27.5, ru
 
 The library upgrade accounted for the improvement in cycle time. On v0.4.0, drawing the canvas directly eliminated two allocations per refresh and kept full-cycle time within the variation between runs.
 
+### Embedded artwork
+
+Edit the six PNGs in [cmd/space-gophers/assets](../cmd/space-gophers/assets/). These files are the source artwork. The [loader](../cmd/space-gophers/assets.go) names each one in a `//go:embed` directive so a missing file fails the build. At startup it checks the dimensions, decodes the PNG and calls `graphics.NewFromImage` once per file. Use opaque or fully transparent pixels. Disable antialiasing and keep the transparent margins, which set the drawing anchors. Errors include the filename.
+
+| Source | Pixels | Contents, top to bottom |
+| --- | ---: | --- |
+| [pilot.png](../cmd/space-gophers/assets/pilot.png) | 125×444 | Four 125×111 poses. Eyes open then closed, antenna off then on within each pair |
+| [saucer.png](../cmd/space-gophers/assets/saucer.png) | 64×108 | Three 64×36 light patterns, five ticks each |
+| [bugs.png](../cmd/space-gophers/assets/bugs.png) | 13×36 | Four 13×9 designs in formation row order. Go draws the appendages separately |
+| [ships.png](../cmd/space-gophers/assets/ships.png) | 31×36 | Two 31×18 hulls, normal then charged. Go animates the exhaust |
+| [space.png](../cmd/space-gophers/assets/space.png) | 287×57 | Upper title word |
+| [gophers.png](../cmd/space-gophers/assets/gophers.png) | 399×57 | Lower title word |
+
+Rebuild after an edit. Run `make verify-pixels` before accepting artwork changes. The game needs no asset directory at runtime. The HUD, bitmap font, planets, moons, mountains, shelters, particles, hearts and projectiles remain in Go.
+
+**Turbo Go.** We tested the installed Turbo Go v0.34.0 on macOS arm64 with Go 1.27.5. From `cmd/space-gophers`, run `tgo --clean main.go`. The IDE selected `./cmd/space-gophers` and **Ctrl+B** reported **Build successful**. In **Run → Arguments** (**Ctrl+P**, **R**, **A**), enter `-demo`, press **Enter**, then **Ctrl+R**. The demo ran to **Program finished**. Clear the arguments to return to interactive play.
+
 ### Artwork gallery
 
-The repository tracks the Go artwork and [reference hashes](#pixel-references). Git ignores the exported sprites and pixel diagnostic PNGs under `benchmark-results/`. You can regenerate them from any checkout with the corresponding tools.
+Git ignores gallery and diagnostic output under `benchmark-results/`. The game reads the [embedded artwork](#embedded-artwork) and never loads an exported gallery.
 
-Run `make export-sprites` and open the printed `index.html`. Select an image to see the source PNG. Toggle actual size or a light background to inspect crisp edges and transparent gaps. Each run creates a new directory under `benchmark-results/`. It includes the raw bugs, both poses with appendages, the pilot and saucer sheets and their individual frames, ships, projectiles, hearts, bricks, shelter damage, title lettering, planets, moons, ridges and HUD bars.
+Run `make export-sprites` and open the printed `index.html`. Select an image to see the source PNG. Toggle actual size or a light background to inspect crisp edges and transparent gaps. Each run creates a new directory under `benchmark-results/`. The 61 entries include all 59 original exports plus `bugs-sheet.png` and `ships-sheet.png`. The six entries with source paths correspond to embedded PNGs. For example, `pilot-sheet.png` maps to `assets/pilot.png`. Individual poses, the HUD and shelter damage examples are previews.
 
-To try a change, edit a PNG in the exported directory and run `make preview-sprites SPRITES=path/to/directory`. Keep the original dimensions and use only opaque or fully transparent pixels. Reload the gallery to see which entries differ from the game. Preview rewrites the gallery index and leaves the PNGs alone. Edits stay outside the game. Recreate any changes you want to keep in the Go artwork.
+To try an edit outside the game, change a PNG in the exported directory and run `make preview-sprites SPRITES=path/to/directory`. Keep the dimensions and use only opaque or fully transparent pixels. Reload the gallery to see which entries differ. Preview rewrites the index and leaves the PNGs alone. To keep a change, update the corresponding source sheet, standalone PNG or Go drawing code. Export a fresh gallery after rebuilding to see dependent poses.
 
-`make verify-sprites` tests a fresh export in memory. It encodes each image with `image/png`, decodes it, imports it with `graphics.NewFromImage` and checks the dimensions and every RGBA byte against the original. The [artwork tests](../cmd/space-gophers/artwork_test.go) use the `artwork` build tag so the ordinary drawing benchmarks can still compile against older releases. `make verify-pixels` includes this check.
+`make verify-sprites` tests a fresh export in memory. The [artwork tests](../cmd/space-gophers/artwork_test.go) encode each image with `image/png`, reimport it with the game's loader and check every RGBA byte. They also check gallery coverage of all embedded files and rejection of truncated images, wrong dimensions and partial transparency. `make verify-pixels` includes these checks.
 
 ### Diagnosing a pixel difference
 
@@ -649,6 +769,7 @@ Both tests run on a standalone canvas, an offset view and a nested view. Every v
 
 - [TestFullReplay](../cmd/space-gophers/replay_test.go) checks [2,074 hashes](../cmd/space-gophers/testdata/replay_hashes.txt) from the original sprite comparison. Frames `game 0` through `game 1881` cover every first-wave tick, starting before the first pilot input. Frames `cases 0` through `cases 191` exercise all four life counts across 48 exhaust ticks, both ship palettes, clipped sprites and overlapping shots. The case index is `lives * 48 + tick`.
 - [TestRenderHashes](../cmd/space-gophers/render_test.go) checks [11 scenes](../cmd/space-gophers/testdata/render_hashes.txt), including menus, gameplay, a second wave and both bug poses at the canvas edges.
+- [TestPilotFrames](../cmd/space-gophers/render_test.go) checks all four pilot poses against RGBA hashes taken from the tagged game, then tests the blink and antenna transitions at the center and both edges. Only change the four expected hashes after reviewing an intentional edit.
 - [TestScreenTransitions](../cmd/space-gophers/animation_test.go) reaches the title, help, first wave and muted pause screens with both keyboard and controller input. It compares the resulting pixels with the same scene hashes. Separate checks verify that idle pause and game-over frames retain their pixels and that the demo banner switches between MUTE and UNMUTE.
 - [TestQuitPrompt](../cmd/space-gophers/animation_test.go) injects a close request between ticks, checks that play stays frozen and compares the entire screen before and after cancellation.
 

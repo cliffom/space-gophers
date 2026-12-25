@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	graphics "github.com/cliffom/turbo-graphics"
@@ -19,8 +20,6 @@ import (
 var exportSprites = flag.String("export-sprites", "", "write verified artwork and a gallery to an empty directory")
 var previewSprites = flag.String("preview-sprites", "", "check edited PNGs and refresh their gallery")
 
-// Keep the v0.22.0 importer in the artwork tests so older graphics releases
-// can still run the game benchmarks. No PNGs are loaded during play.
 func TestSpriteRoundTrip(t *testing.T) {
 	dir := *exportSprites
 	preview := *previewSprites != ""
@@ -39,13 +38,23 @@ func TestSpriteRoundTrip(t *testing.T) {
 		}
 	}
 	type entry struct {
-		Name                        string
+		Name, Source                string
 		Width, Height, DisplayWidth int
 		Edited                      bool
 	}
 	type section struct {
 		Title  string
 		Images []entry
+	}
+	// The gallery keeps its original export names. Only whole sheets and
+	// individual source images map back to files that the game embeds.
+	files, err := artworkFiles.ReadDir("assets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := make(map[string]string)
+	for _, f := range files {
+		sources[strings.TrimSuffix(f.Name(), ".png")] = "assets/" + f.Name()
 	}
 	var gallery []section
 	group := func(title string) { gallery = append(gallery, section{Title: title}) }
@@ -82,9 +91,14 @@ func TestSpriteRoundTrip(t *testing.T) {
 		}
 		g := &gallery[len(gallery)-1]
 		zoom := min(10, max(1, 224/max(size.X, size.Y)))
-		g.Images = append(g.Images, entry{name, size.X, size.Y, size.X * zoom, changed})
+		key := strings.TrimSuffix(name, "-sheet")
+		g.Images = append(g.Images, entry{name, sources[key], size.X, size.Y, size.X * zoom, changed})
+		delete(sources, key)
 	}
 	visitArtwork(t, group, add)
+	if len(sources) != 0 {
+		t.Fatalf("missing embedded artwork in gallery: %v", sources)
+	}
 	if dir != "" {
 		var html bytes.Buffer
 		if err := template.Must(template.New("gallery").Parse(galleryHTML)).Execute(&html, gallery); err != nil {
@@ -108,8 +122,12 @@ func visitArtwork(t *testing.T, group func(string), add func(string, *graphics.C
 	}
 
 	group("Swarm")
-	for kind, s := range bugSprites {
-		sprite(fmt.Sprintf("bug-%d", kind), s)
+	sprite("bugs-sheet", bugSheet)
+	for kind := range rows {
+		a := newArtwork(bugWidth, bugHeight)
+		src := image.Rect(0, kind*bugHeight, bugWidth, (kind+1)*bugHeight)
+		a.DrawSpriteRegion(0, 0, bugSheet, src, 1, graphics.FlipNone)
+		add(fmt.Sprintf("bug-%d", kind), a.Canvas)
 		for step := range 2 {
 			a := newArtwork(36*scale, 22*scale)
 			pen{surface: surface{a.Canvas}}.bug(18, 11, kind, step)
@@ -128,6 +146,7 @@ func visitArtwork(t *testing.T, group func(string), add func(string, *graphics.C
 	}
 	strip("pilot", pilotFrames[:])
 	strip("saucer", saucers[:])
+	add("ships-sheet", loadArtwork("ships.png", 31, 36))
 	sprite("ship", normalShip)
 	sprite("ship-charged", chargedShip)
 	sprite("laser", normalLaser)
@@ -169,21 +188,6 @@ func visitArtwork(t *testing.T, group func(string), add func(string, *graphics.C
 	p.hud(&g)
 	add("scores", p.scores.Canvas)
 	add("status", p.status.Canvas)
-}
-
-func importSprite(data []byte, size image.Point) (*graphics.Canvas, error) {
-	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	if image.Pt(cfg.Width, cfg.Height) != size {
-		return nil, fmt.Errorf("got %d×%d, want %d×%d", cfg.Width, cfg.Height, size.X, size.Y)
-	}
-	im, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	return graphics.NewFromImage(im)
 }
 
 func TestSpriteImportErrors(t *testing.T) {
@@ -228,10 +232,10 @@ label{margin-right:1.2rem}input{accent-color:#55f6ed}
 </style>
 <h1>Space Gophers</h1>
 <nav>{{range $i,$g:=.}}<a href="#set-{{$i}}">{{$g.Title}}</a>{{end}}</nav>
-<p>Select an image for its original PNG. Dimensions are in pixels.</p>
+<p>Select an image for its PNG. Source paths are relative to cmd/space-gophers. Dimensions are in pixels.</p>
 <input id="native" type="checkbox"><label for="native">Actual size</label>
 <input id="light" type="checkbox"><label for="light">Light background</label>
 {{range $i,$g:=.}}<h2 id="set-{{$i}}">{{$g.Title}}</h2><section>{{range .Images}}
 <figure><a href="{{.Name}}.png"><img alt="{{.Name}}" src="{{.Name}}.png" width="{{.DisplayWidth}}"></a>
-<figcaption><small>{{.Width}}×{{.Height}}</small>{{.Name}} {{if .Edited}}<strong>edited</strong>{{end}}</figcaption></figure>
+<figcaption><small>{{.Width}}×{{.Height}}</small>{{.Name}} {{if .Edited}}<strong>edited</strong>{{end}}{{if .Source}}<br><code>{{.Source}}</code>{{end}}</figcaption></figure>
 {{end}}</section>{{end}}</html>`

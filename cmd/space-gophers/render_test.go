@@ -458,29 +458,31 @@ func BenchmarkSwarm(b *testing.B) {
 func BenchmarkMakeBugSprites(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
-		makeBugSprites()
+		makeBugSheet()
 	}
 }
 
-// The ordinary title reference shows only the initial pose. Check the blink
-// boundaries and both antenna states against independently painted snapshots.
+// The title scene covers only the initial pose. Check each frame against the
+// v0.22.0 baseline, then test frame selection, centering and clipping.
 func TestPilotFrames(t *testing.T) {
+	for i, want := range [...]string{
+		"83c8df008a889910e5ea670a85a9cf257a0e04f8dc2acd6ee1773f9157e297f1",
+		"1ce8f67a901f222efd58fe67bd1bbcefe3ed745be09ad1f2d89e646db88c4661",
+		"4310e0d4f0a984ee06161dec07dea1ef85c2f024c0229878e714fa468ad115d0",
+		"2559d1f3b155b756401a0fe5c84cc984723834d8c77626f794e919a4a61484ec",
+	} {
+		pixels := make([]byte, 125*111*4)
+		pilotFrames[i].ReadPixels(pixels)
+		if got := fmt.Sprintf("%x", sha256.Sum256(pixels)); got != want {
+			t.Errorf("pilot frame %d has hash %s, want %s", i, got, want)
+		}
+	}
 	got, want := testScreen(t), testScreen(t)
 	actual, expected := newFrame(), newFrame()
-	for _, tc := range []struct {
-		tick int
-		pose pilotPose
-	}{
-		{0, pilotPose{lit: true}},
-		{30, pilotPose{}},
-		{227, pilotPose{}},
-		{228, pilotPose{blink: true}},
-		{234, pilotPose{blink: true}},
-		{235, pilotPose{}},
-		{1643, pilotPose{blink: true, lit: true}},
+	for _, tc := range []struct{ tick, frame int }{
+		{0, 1}, {29, 1}, {30, 0}, {59, 0}, {60, 1}, {227, 0}, {228, 2}, {234, 2}, {235, 0}, {1643, 3},
 	} {
-		art := newArtwork(125, 111)
-		art.drawPilot(62, 55, tc.pose)
+		art := pilotFrames[tc.frame]
 		snapshot := art.Sprite()
 		for _, x := range []int{1, width / 2, width - 1} {
 			got.Clear(coral)

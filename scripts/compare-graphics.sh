@@ -47,7 +47,7 @@ done
 cd cmd/space-gophers
 for side in baseline candidate; do
     echo "Verifying $side"
-    "$tmp/$side.test" -test.v -test.run '^Test(RenderHashes|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw|HUDNumbers|QuitPrompt)$' | tee "$out/$side-pixels.txt"
+    "$tmp/$side.test" -test.v -test.run '^Test(RenderHashes|PilotFrames|FullReplay|ScreenTransitions|DemoBanner|AnimationRedraw|HUDNumbers|QuitPrompt)$' | tee "$out/$side-pixels.txt"
 done
 
 # Alternate first run. Keep fixed-length gameplay separate from timed samples.

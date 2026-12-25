@@ -24,9 +24,9 @@ For a hands-free tour, run `go run ./cmd/space-gophers -demo`. The pilot plays t
 
 ## What Turbo Graphics draws
 
-The entire scene is drawn in Go, including the pilot, lettering, animated bugs, cratered shelters and layered mountain skylines. There are no runtime image or font files. At startup, the [sprite renderer](cmd/space-gophers/sprites.go) uses `graphics.MustNewSprite()` to turn text artwork into reusable bugs, ships, hearts, projectiles and shelter bricks. The [bitmap font](cmd/space-gophers/pen.go) uses `graphics.NewBitmapFace` to share one set of 5×7 glyphs across all text colors and sizes.
+Go embeds [six PNGs](cmd/space-gophers/assets/) in the executable. The game loads them once at startup and needs no external image or font files. The [pilot](cmd/space-gophers/title.go) and [saucer](cmd/space-gophers/sprites.go) animate using views into their sheets. A single bug sheet supplies four designs. `DrawSpriteRegion` shifts the feet independently of the body. The two ship variants and the shaded title words use sprites.
 
-Each bug uses one sprite. `DrawSpriteRegion` shifts its feet independently of the body. The [saucer lights](cmd/space-gophers/sprites.go) and [pilot poses](cmd/space-gophers/title.go) use frames from two transparent sheets. The game freezes the [planets and moons](cmd/space-gophers/sky.go) and title words with `Canvas.Sprite()`. Run `make export-sprites` to browse the [artwork gallery](docs/development.md#artwork-gallery) offline.
+Go still draws the planets, moons, moving appendages and ship exhaust. The [sprite renderer](cmd/space-gophers/sprites.go) builds hearts, projectiles and shelter bricks from text and palettes. The [bitmap font](cmd/space-gophers/pen.go) shares one set of 5×7 glyphs across text colors and sizes. Run `make export-sprites` to browse the [offline gallery](docs/development.md#artwork-gallery) or see [how to edit the embedded artwork](docs/development.md#embedded-artwork).
 
 The [mountain ridges](docs/development.md#scrolling-mountains) share a canvas that the game redraws when either ridge scrolls or the palette changes. Each [shelter](docs/development.md#drawing-text-and-shelters) has its own canvas so a hit only requires rebuilding the damaged shelter. `DrawCanvas()` draws these canvases directly onto the screen without allocating new sprites.
 
@@ -36,7 +36,7 @@ Turbo Graphics runs the [simulation](cmd/space-gophers/main.go) at 60 ticks per 
 
 ## Turbo Graphics reference baseline
 
-The [`turbo-graphics-v0.22.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) pins Space Gophers to Turbo Graphics v0.22.0. It uses image regions for the animated bugs, pilot and saucer and matches the v0.21.2 reference pixels, including the one-pixel pulse rings and two-pixel panel borders. See the [v0.22.0 image region results](docs/development.md#image-regions-in-v0220) and the [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for rendering times and allocations.
+The [`turbo-graphics-v0.22.0-baseline` tag](https://github.com/cliffom/space-gophers/tree/turbo-graphics-v0.22.0-baseline) pins Space Gophers to Turbo Graphics v0.22.0. It uses image regions for the animated bugs, pilot and saucer and matches the v0.21.2 reference pixels, including the one-pixel pulse rings and two-pixel panel borders. See the [embedded PNG results](docs/development.md#embedded-png-benchmarks), [v0.22.0 image region results](docs/development.md#image-regions-in-v0220) and [earlier baseline comparison](docs/development.md#three-way-baseline-comparison) for rendering times and allocations.
 
 Run `make verify-pixels` to check the current checkout. For future upgrades, [compare pixels, timings and allocations against the tag](docs/development.md#turbo-graphics-reference-baseline) in a separate worktree so you can keep working on your branch.
 
@@ -48,7 +48,7 @@ Run `make verify-pixels` to check the current checkout. For future upgrades, [co
 | `make run` | Play from source |
 | `make demo` | Watch the first wave with sound |
 | `make test` | Run gameplay, rendering and fixed-rate timing tests |
-| `make verify-pixels` | Recheck the 2,074-frame replay, 11 reference scenes, screen transitions, HUD numbers, quit prompt and demo banner without the test cache |
+| `make verify-pixels` | Recheck the 2,074-frame replay, 11 reference scenes, pilot poses, PNGs, screen transitions, HUD numbers, quit prompt and demo banner without the test cache |
 | `make verify-sprites` | Round-trip the artwork through PNG and Turbo Graphics v0.22.0 |
 | `make export-sprites` | Export transparent PNGs and an offline gallery in a new directory |
 | `make preview-sprites SPRITES=directory` | Check edited PNGs and mark changed artwork in the gallery |

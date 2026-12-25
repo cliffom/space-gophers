@@ -6,52 +6,7 @@ import (
 	graphics "github.com/cliffom/turbo-graphics"
 )
 
-// The four swarms share an eye and rim palette, with a different shell,
-// silhouette and animated appendages for each row.
-var bugs = [rows][9]string{
-	{
-		"  +       +  ",
-		"   +  +  +   ",
-		"  +++***+++  ",
-		" +*********+ ",
-		" **##***##** ",
-		" **##***##** ",
-		"  *****-***  ",
-		"   --###--   ",
-		"   -     -   ",
-	}, {
-		" +         + ",
-		" ++  +++  ++ ",
-		"  *++***++*  ",
-		"  *********  ",
-		" +*#o***o#*+ ",
-		" **##***##** ",
-		"  *********  ",
-		"   -*---*-   ",
-		"  --     --  ",
-	}, {
-		"     +++     ",
-		"   ++***++   ",
-		"  +*******+  ",
-		"  ***ooo***  ",
-		" +**oo##o**+ ",
-		" ***oo##o*** ",
-		"  ***ooo***  ",
-		" --*******-- ",
-		"   --   --   ",
-	}, {
-		"   +     +   ",
-		"    +   +    ",
-		"  +++++*+++  ",
-		" +*********+ ",
-		" **ooo#ooo** ",
-		" **o##*##o** ",
-		"  *********  ",
-		"   -**-**-   ",
-		"  --     --  ",
-	},
-}
-
+// Colors for the moving appendages and burst particles, including the saucer.
 var shells = [5][3]color{
 	{0xffc6a4, 0xff6267, 0xc12657},
 	{0xfff2a4, 0xffbe35, 0xe96639},
@@ -60,28 +15,24 @@ var shells = [5][3]color{
 	{ice, 0x76e9ff, 0x4274e0},
 }
 
-var bugSprites = makeBugSprites()
+const bugWidth, bugHeight = 13, 9
 
-func makeBugSprites() [rows]*graphics.Sprite {
-	var sprites [rows]*graphics.Sprite
-	for kind, art := range bugs {
-		c := shells[kind]
-		palette := map[rune]color{'+': c[0], '*': c[1], '-': c[2], 'o': ice, '#': ink}
-		sprites[kind] = graphics.MustNewSprite(art[:], palette)
-	}
-	return sprites
+var bugSheet = makeBugSheet()
+
+func makeBugSheet() *graphics.Sprite {
+	return loadArtwork("bugs.png", bugWidth, rows*bugHeight).Sprite()
 }
 
 func (p pen) bug(x, y, kind, step int) {
 	colors := shells[kind]
 	pose := (step + kind) % 2
 	// Each cell spans two logical pixels. The feet shift half a cell either way.
-	s := bugSprites[kind]
-	last := s.Height() - 1
-	body := image.Rect(0, 0, s.Width(), last)
-	feet := image.Rect(0, last, s.Width(), s.Height())
-	p.DrawSpriteRegion((x-13)*scale, (y-9)*scale, s, body, 2*scale, graphics.FlipNone)
-	p.DrawSpriteRegion((x-14+pose*2)*scale, (y+7)*scale, s, feet, 2*scale, graphics.FlipNone)
+	top := kind * bugHeight
+	last := top + bugHeight - 1
+	body := image.Rect(0, top, bugWidth, last)
+	feet := image.Rect(0, last, bugWidth, last+1)
+	p.DrawSpriteRegion((x-13)*scale, (y-9)*scale, bugSheet, body, 2*scale, graphics.FlipNone)
+	p.DrawSpriteRegion((x-14+pose*2)*scale, (y+7)*scale, bugSheet, feet, 2*scale, graphics.FlipNone)
 	for _, s := range []int{-1, 1} {
 		u := x + 12*s - 1
 		switch kind {
@@ -105,26 +56,8 @@ var saucers = makeSaucers()
 
 func makeSaucers() [3]*graphics.Canvas {
 	var poses [3]*graphics.Canvas
-	// The dome is drawn with physical radii. Keep its center fixed while
-	// the five running lights cycle through their three patterns.
-	const x, y = 16, 9
-	makeStrip(poses[:], 2*x*scale, 2*y*scale)
-	for phase, frame := range poses {
-		p := surface{frame}
-		p.FillEllipse(x*scale, y*scale, 16, 15, aqua)
-		p.FillEllipse(x*scale, (y+2)*scale, 14, 13, 0x3870bc)
-		p.box(x-4, y-5, 4, 2, ice)
-		p.box(x-12, y-1, 24, 8, 0xcb4763)
-		p.box(x-16, y+1, 32, 4, gold)
-		p.box(x-12, y-1, 24, 2, ice)
-		for i := -2; i <= 2; i++ {
-			c := coral
-			if (i+2+phase)%len(poses) == 0 {
-				c = ice
-			}
-			p.box(x+i*6-1, y+2, 3, 2, c)
-		}
-	}
+	// The three light patterns use physical pixels at 1×.
+	loadFrames("saucer.png", poses[:], 64, 36)
 	return poses
 }
 
@@ -137,33 +70,9 @@ func (p pen) saucer(x, y, t int) {
 var normalShip, chargedShip = makeShips()
 
 func makeShips() (normal, charged *graphics.Sprite) {
-	return shipSprite(0xff7839), shipSprite(aqua)
-}
-
-func shipSprite(trim color) *graphics.Sprite {
-	return graphics.MustNewSprite([]string{
-		"        AAAA      AAAA         ",
-		"        AAAA      AAAA         ",
-		"        ABBBBBBBBBBBBB         ",
-		"   #WWW#ABWWWWWBWWWWWB #WWW#   ",
-		"   #WWW# BWW##WBW##WWB #WWW#   ",
-		"   #WWW# BWW##WBW##WWB #WWW#   ",
-		"   #OOO# BWW##WBW##WWB #OOO#   ",
-		"   #OOO# BWWWWWBWWWWWB #OOO#   ",
-		"   #OOO# BBBBY###YBBBB #OOO#   ",
-		"   #OOO# BBBBYYYYYBBBB #OOO#   ",
-		"   #OOO# BBBBBBBBBBBBB #OOO#   ",
-		"OOOWWWWWWWWWWWWWWWWWWWWWWWWWOOO",
-		"OOOWWWWWWWWWWWWWWWWWWWWWWWWWOOO",
-		"OOOWWWWWWOOOOOOOOOOOOOWWWWWWOOO",
-		"OOOSSSSSSOOOOOOOOOOOOOSSSSSSOOO",
-		"OOOSSSSSSOO##YYYYY##OOSSSSSSOOO",
-		"OOOSSSSSSOO#########OOSSSSSSOOO",
-		"   ##### OOOOOOOOOOOOO #####   ",
-	}, map[rune]color{
-		'#': ink, 'W': ice, 'A': aqua, 'O': trim,
-		'B': 0x38c8dd, 'Y': gold, 'S': 0x5175ae,
-	})
+	var frames [2]*graphics.Canvas
+	loadFrames("ships.png", frames[:], 31, 18)
+	return frames[0].Sprite(), frames[1].Sprite()
 }
 
 func (p pen) ship(x, y, t int, charged bool) {

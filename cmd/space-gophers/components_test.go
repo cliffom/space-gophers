@@ -7,12 +7,12 @@ import (
 	graphics "github.com/cliffom/turbo-graphics"
 )
 
-// Rebuild the bitmap face and 23 sprites made from rows and palettes.
+// Rebuild the bitmap face, bugs, ships, hearts, projectiles and shelter bricks.
 func BenchmarkMakeBuiltinSprites(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		makeFont()
-		makeBugSprites()
+		makeBugSheet()
 		makeShips()
 		makeHearts()
 		makeShots()
@@ -304,5 +304,17 @@ func BenchmarkPreparePilot(b *testing.B) {
 func BenchmarkPrepareSaucer(b *testing.B) {
 	for b.Loop() {
 		makeSaucers()
+	}
+}
+
+// BenchmarkPrepareArtwork measures all migrated artwork once, including both
+// title words. The benchmark excludes game setup, rendering and window creation.
+func BenchmarkPrepareArtwork(b *testing.B) {
+	for b.Loop() {
+		makePilotFrames()
+		makeSaucers()
+		makeBugSheet()
+		makeShips()
+		makeTitleWords()
 	}
 }
